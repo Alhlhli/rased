@@ -42,6 +42,15 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const lv = new Float32Array(1000).fill(-10); for (let i = 0; i < 100; i++) lv[i] = -60;   // 0-1 s quiet, then speech
   for (let i = 300; i < 340; i++) lv[i] = -60;   // 3.0-3.4 s: a real stop
   for (let i = 600; i < 650; i++) lv[i] = -12;   // 6.0-6.5 s: a gap of the model's times, the voice held through it
+  // a recording with hiss in its silences (Yahfadh's al-Baqara): the hiss goes over the half way between silence and speech in
+  // one moment of two, and once over the line for 20 ms; the voice comes back at 3.0 s. The stop's edges are the voice's
+  {
+    const hiss = (i) => (i % 2 ? -32.5 : -28 - (i % 7) * 0.1);   // the hiss: one moment of two over the half way, -28 to -28.6 dB
+    const lh = new Float32Array(600).fill(-10); for (let i = 0; i < 100; i++) lh[i] = hiss(i);
+    for (let i = 200; i < 300; i++) lh[i] = i < 250 ? -33 : hiss(i); lh[270] = lh[271] = -25;   // and 20 ms over the line
+    const eh = mj.silences(lh).edges(2.1, 2.5, 1.0, 4.0);
+    if (!eh || eh[0] !== 2 || eh[1] < 2.95 || eh[1] > 3) fails.push("munajjam edges of a stop in a hissing recording: " + JSON.stringify(eh) + " (want [2, 3])");
+  }
   const sil = mj.silences(lv), w = (id, ayah, index, start, end) => ({ id, ayah, index, text: "w" + id, start, end, back: false });
   const spoken = [w(1, 1, 1, 1000, 2900), w(2, 1, 2, 3450, 6000), w(3, 1, 3, 6500, 9000)];
   const doc = mj.build({ surah: 112, surahName: "x", spoken, levels: lv, pauseMs: 300, durationMs: 10000 });

@@ -7,7 +7,7 @@
 <script src="quranlab-key.js"></script>
 <script src="align.js?v=9"></script>
 <script src="audio.js?v=8"></script>
-<script src="munajjam.js?v=15"></script>
+<script src="munajjam.js?v=17"></script>
 <script src="editor.js?v=16"></script>
 <script src="review.js?v=8"></script>
 <script src="mp3header.js?v=8"></script>
@@ -118,9 +118,16 @@
   <section class="card">
     <div class="row">
       <button id="pick" class="main">📁 اختر مجلد المصحف</button>
+      <button id="onepick" class="main">🎵 زمّن ملفًا واحدًا</button><input id="file" type="file" accept="audio/*" hidden>
       <button id="start" class="main" hidden>▶ ابدأ تزمين المجلد</button><button id="pausebtn" hidden>⏸ إيقاف مؤقت</button><button id="cancel" hidden>✕ إلغاء</button>
       <button id="qopen" hidden>📋 السور</button>
       <button id="setopen" class="ghost">⚙ الإعدادات</button>
+    </div>
+    <div id="onerow" class="row" hidden>
+      <span id="onename" dir="auto"></span>
+      <label for="surah" style="margin:0">السورة</label><select id="surah" style="width:auto"><option value="">اختر السورة</option></select>
+      <button id="one" class="main">▶ زمّن الملف</button>
+      <span id="onehow" class="hint" aria-live="polite"></span>
     </div>
     <p id="qsum" class="qsum" hidden></p>
     <p id="status" role="status">جارٍ التحميل…</p>
@@ -166,8 +173,6 @@
            <label class="check"><input id="rv" type="checkbox" checked> راجع التلاوة أيضًا <span class="hint">آيةً آيةً بمحرّك Quran Lab؛ يضاعف وقت النموذج</span></label></div>
     </div>
     <details class="more"><summary>أدوات أخرى</summary>
-      <div class="row"><label class="row" style="margin:0">زمّن ملفًا واحدًا: <input id="file" type="file" accept="audio/*" style="width:auto"></label>
-        <select id="surah" aria-label="سورة الملف الواحد" style="width:auto"></select><button id="one">زمّن الملف</button></div>
       <div class="row"><button id="recut" hidden>✂ أعد كل المراحل بعد أزمنة الكلمات للسور المزمّنة</button></div>
       <p id="recutnote" class="hint" hidden>لا تحتاجه عادةً: السورة التي تنقصها مرحلة تُكمَل وحدها حين تفتح المجلد، والمواضع التي عدّلتها بيدك تبقى. استعمله لسورة عدّلتها بيدك قبل أن تسجّل الأداة مواضع التعديل (هذه لا تُكمَل وحدها). أزمنة الكلمات والآيات تبقى، والنسخة القديمة تُحفظ في «قبل_إعادة_الحساب».</p>
       <div class="row"><button id="hdr" hidden>🛠 أضف الترويسة لملفات MP3</button></div><p id="hdrnote" class="hint" hidden>نسخ في مجلد فرعي «mp3_بترويسة» دون إعادة ترميز؛ الأصل لا يُمسّ.</p>
@@ -265,7 +270,8 @@ async function sample() {
   } catch (e) { say(qlSay(e)); window.__tazmin = { error: e && e.code, message: e && e.message }; }
 }
 
-async function plan(surah, basmala) {   // the expected units of the surah, ayah by ayah, as the model's reference gives them
+async function plan(surah, basmala, most) {   // the expected units of the surah, ayah by ayah, as the model's reference gives them
+  // (most: only its first ayat, up to that many words, for surahBySound)
   const ref = model.reference; if (!ref) throw Object.assign(new Error("هذه النسخة من النموذج بلا مرجع للآيات."), { code: "no_reference" });
   const P = [], pw = [], words = [], list = [];
   /* The isti'adha (Ahmad, 10 Dec 2026: Badr al-Turki's recordings begin with it; with no place for it, it was timed as the
@@ -285,11 +291,34 @@ async function plan(surah, basmala) {   // the expected units of the surah, ayah
   if (basmala && surah !== 1 && surah !== 9) list.push([0, 1, 1]);
   for (let a = 1; a <= META.surahs[surah].ayahs; a++) list.push([a, surah, a]);
   for (const [ayah, s, a] of list) {
+    if (most && words.length >= most) break;
     const u = await ref.units(s, a), printed = WORDS.get(s + ":" + a) || [], extra = Math.max(0, u.wordCount - printed.length), base = words.length;
     for (let w = 0; w < u.wordCount; w++) { const k = Math.max(0, w - extra); words.push({ id: base + w, ayah, index: k + 1, text: printed[k] || "" }); }
     u.units.forEach((id, k) => { if (id === BAR) return; P.push(id); pw.push(base + u.words[k]); });
   }
   return { P, pw, words };
+}
+/* surahBySound(file): the surah of a recording whose file's name does not say it (Ahmad, 13 Dec: «البرنامج لا يتعرف على
+   السورة تلقائيا ولابد كل مرة أختار اسم السورة»). The timing head hears its first 45 s once, and the opening of every surah
+   (the isti'adha and the basmala, each there or not, then its first ayat, 60 words or the whole surah) is aligned on it as
+   step 10 aligns a take; the surah whose opening fits best is the one shown, and the reviewer can choose another. It only
+   picks what to time: nothing is judged. Returns { surah, next } (next: the one after it). */
+async function surahBySound(file) {
+  await ready();
+  const audio = await TazminAudio.openAudio(file), n = Math.min(audio.length, 45 * RATE), seg = await audio.read(0, n);
+  const h = (await withModel(() => { const session = model.session({ sampleRate: RATE, heads: ["timing_log_probs"] });
+    for (let i = 0; i < seg.length; i += RATE * 10) session.push(seg.subarray(i, Math.min(seg.length, i + RATE * 10)));
+    return session.finish(); })).get("timing_log_probs"), head = { frames: h.frames, classes: h.classes, values: h.values };
+  const all = [];
+  for (let s = 1; s <= 114; s++) {
+    const { P, pw, words } = await plan(s, true, 60), { st, unitState } = Tazmin.states(P, pw);
+    const at = (k) => unitState[pw.findIndex((x) => words[x].ayah >= k)] - 1;   // the blank before the first word of ayah k on
+    const entries = [...new Set([at(0), at(1)])];   // after the isti'adha, and after the basmala
+    const whole = words[words.length - 1].ayah === META.surahs[s].ayahs && n === audio.length;
+    all.push({ s, score: Tazmin.take(head, P, st, { start: 0, last: whole, width: WIDTH, back: 0, entries }).score });
+  }
+  all.sort((a, b) => b.score - a.score);
+  return { surah: all[0].s, next: all[1].s };
 }
 
 /* The stages of a timing, in order (Ahmad, 10 Dec: «دائما اعمل الحل الجذري لا المؤقت»). Each file records the version of
@@ -333,6 +362,9 @@ const STAGES = [
   // the word before a stop the timing head does not hear there, read again in the going back after it, taken away (Ahmad,
   // 11 Dec, az-Zumar 50 and 35 more in al-Husary's Mu'allim: «عَنْهُم مَّا», the merged meem counted as «مَّا» before the stop)
   { key: "stopword", v: 1, name: "كلمات الوقف التي لم تُسمع" },
+  // the edges of every stop again, the sound found above the recording's own hiss and through its bursts of 10-20 ms (Ahmad,
+  // 13 Dec, Yahfadh al-Shinqiti's al-Baqara: «لا يقف عند حد الصوت الحقيقي عند بدء الجملة»; EDGES 5). No model
+  { key: "hiss", v: 1, name: "حدود الجمل فوق وشيش التسجيل" },
 ];
 const stagesNow = () => Object.fromEntries(STAGES.map((x) => [x.key, x.v]));
 function lacking(doc, pauseMs) {   // the index of the first stage the file lacks, or -1
@@ -345,26 +377,38 @@ function lacking(doc, pauseMs) {   // the index of the first stage the file lack
 // A file that records its stages came after them (5edcc4c), so an edit by hand would have recorded its places: its "+manual"
 // came from a going back added by autoRepeats (until 10 Dec; 41 of Badr's files, none edited, were never finished so)
 const byHand = (doc) => /manual/.test(doc.method || "") && !Array.isArray(doc.hand_spans) && !doc.stages;
-const stageNames = (i) => STAGES.slice(i).map((x) => x.name).join("، ");
+// the stages a file lacks from index i on (those after it it has are done again only if one of these changes the file)
+const stageNames = (i, doc) => { const had = (doc && doc.stages) || {}; return STAGES.slice(i).filter((x, k) => !doc || !k || (had[x.key] || 0) < x.v).map((x) => x.name).join("، "); };
 /* finishStages: the stages from index from (1 or more) on, each recorded in doc.stages once it is done; one that cannot be
-   done (no connection for the model) stops there with its error, and the file keeps what it had. */
-async function finishStages(doc, from, getFile, audio, sil, pauseMs, onStep) {
+   done (no connection for the model) stops there with its error, and the file keeps what it had.
+   A stage the file already had at its version is done again only when a stage before it changed the file (Ahmad, 13 Dec:
+   «كل ما فتحت المصحف على البرنامج يقول مراجعة وياخد ساعة»: al-Husary's Mu'allim and al-Qarafi, when «auto» became 4 for
+   one rare place, heard every sentence of every surah again, «stops», though nothing before it had moved). force (the
+   recompute button): every stage from from on. */
+async function finishStages(doc, from, getFile, audio, sil, pauseMs, onStep, force) {
   let d = doc; const mark = (k) => { d.stages = Object.assign({ words: 1 }, d.stages || {}, { [k]: STAGES.find((x) => x.key === k).v }); };
-  if (from <= 1) {   // the shortest pause is the one set now; with a new one the words' edges at the stops are measured again
+  const had = Object.assign({}, doc.stages || {}), sig = (x) => JSON.stringify([x.ayahs.map((a) => (a.words || []).map((w) => [w.word_index, w.start, w.end, !!w.is_repetition])), (x.breath_groups || []).map((g) => [g.start_time, g.end_time, !!g.is_repetition]), x.basmala && x.basmala.words ? x.basmala.words.map((w) => [w.start, w.end]) : null]);
+  const s0 = sig(doc), newPause = Math.abs((doc.min_pause || 0.3) - pauseMs / 1000) > 1e-9;
+  // (the places to listen to are not in it: auto and heard take them away, and nothing after them reads them but heard)
+  // whether stage k is to be done: not had at its version, or the file changed since it came, or forced; else only recorded
+  const need = (k) => force || (had[k] || 0) < STAGES.find((x) => x.key === k).v || (k === "sentences" && newPause) || sig(d) !== s0;
+  const at = (i) => from <= i && (need(STAGES[i].key) || (mark(STAGES[i].key), false));
+  if (at(1)) {   // the shortest pause is the one set now; with a new one the words' edges at the stops are measured again
     const mp = pauseMs / 1000, same = Math.abs((d.min_pause || 0.3) - mp) < 1e-9;
     d = Munajjam.regroup(same ? d : Object.assign({}, d, { min_pause: mp }), sil); mark("sentences");
   }
-  if (from <= 2) { if ((d.breath_groups || []).some((g) => g.is_repetition)) { await ready(); d = await recheckBacks(d, await getFile(), sil, audio, onStep); } mark("recheck"); }
-  if (from <= 3) { d = await autoRepeats(d, getFile, sil, audio, onStep); mark("auto"); }
-  if (from <= 4) { d = Munajjam.regroup(d, sil); mark("edges"); }
-  if (from <= 5) { d = Munajjam.closeGaps(d, sil, doc.hand_spans); mark("gaps"); }
-  if (from <= 6) { await ready(); d = await missedBacks(d, await getFile(), sil, audio, onStep); mark("stops"); }
-  if (from <= 7) {
+  if (at(2)) { if ((d.breath_groups || []).some((g) => g.is_repetition)) { await ready(); d = await recheckBacks(d, await getFile(), sil, audio, onStep); } mark("recheck"); }
+  if (at(3)) { d = await autoRepeats(d, getFile, sil, audio, onStep); mark("auto"); }
+  if (at(4)) { d = Munajjam.regroup(d, sil); mark("edges"); }
+  if (at(5)) { d = Munajjam.closeGaps(d, sil, doc.hand_spans); mark("gaps"); }
+  if (at(6)) { await ready(); d = await missedBacks(d, await getFile(), sil, audio, onStep); mark("stops"); }
+  if (at(7)) {
     if (from > 3) delete d.no_going_back;   // left by an earlier version: heard again
     d = await autoRepeats(d, getFile, sil, audio, onStep); mark("heard");
   }
-  if (from <= 8) { d = await mendCuts(d, getFile, sil, audio, onStep); mark("cuts"); }
-  if (from <= 9) { d = await stopWords(d, getFile, sil, audio, onStep); mark("stopword"); }
+  if (at(8)) { d = await mendCuts(d, getFile, sil, audio, onStep); mark("cuts"); }
+  if (at(9)) { d = await stopWords(d, getFile, sil, audio, onStep); mark("stopword"); }
+  if (at(10)) { d = Munajjam.closeGaps(Munajjam.regroup(d, sil), sil, doc.hand_spans); mark("hiss"); }
   // the places the reviewer changed by hand stay as the reviewer left them
   if ((doc.hand_spans || []).length) { const st = d.stages; d = Munajjam.keepHand(d, doc, doc.hand_spans); d.stages = st; }
   return d;
@@ -461,10 +505,10 @@ async function pick() {
       const doc = JSON.parse(await (await (await out.getFileHandle(outFile(q.surah))).getFile()).text()), i = lacking(doc, opts().pauseMs);
       // words 2 to 3 is the isti'adha alone: a recording that does not begin with it times the same, so the opening is heard first
       const op = i === 0 && (doc.stages || {}).words === 2, j = op ? lacking(Object.assign({}, doc, { stages: Object.assign({}, doc.stages, { words: 3 }) }), opts().pauseMs) : i;
-      if (op && !byHand(doc)) { q.state = "old"; q.opening = true; q.from = j < 0 ? STAGES.length : j; q.note = "تنقصها: فحص الاستعاذة في أولها" + (j < 0 ? "" : "، " + stageNames(j)); }
+      if (op && !byHand(doc)) { q.state = "old"; q.opening = true; q.from = j < 0 ? STAGES.length : j; q.note = "تنقصها: فحص الاستعاذة في أولها" + (j < 0 ? "" : "، " + stageNames(j, doc)); }
       else if (i === 0) { q.state = "wait"; q.redo = true; q.note = "زُمّنت قبل آخر تحسين لأزمنة الكلمات؛ " + ((doc.hand_spans || []).length ? "المواضع التي عدّلتها بيدك تبقى، و" : "") + "النسخة القديمة تُحفظ"; }
-      else if (i > 0 && byHand(doc)) q.hand = true, q.note = "عدّلتها بيدك، فلم تُكمَل وحدها كي لا تضيع تعديلاتك. تنقصها: " + stageNames(i);
-      else if (i > 0) { q.state = "old"; q.from = i; q.note = "تنقصها: " + stageNames(i); }
+      else if (i > 0 && byHand(doc)) q.hand = true, q.note = "عدّلتها بيدك، فلم تُكمَل وحدها كي لا تضيع تعديلاتك. تنقصها: " + stageNames(i, doc);
+      else if (i > 0) { q.state = "old"; q.from = i; q.note = "تنقصها: " + stageNames(i, doc); }
     } catch (e) { console.warn("[tazmin] stages", q.name, e); }
   }
   { const od = await outDir(false); let n = 0; if (od) for await (const [nm] of od.entries()) if (/\.json$/i.test(nm)) n += 1; $("#recut").hidden = $("#recutnote").hidden = !n; }
@@ -999,7 +1043,7 @@ async function recutAll() {
       const sil = Munajjam.silences(Munajjam.levelsOfPeaks(await audio.peaks(step)));
       if (!sil) { skipped.push(nm + " (الصوت قصير جدًا)"); continue; }
       // every stage after the words again, with the shortest pause set now (at-Tawba at 1 s, Ahmad), a file edited by hand too
-      const nd = await finishStages(doc, 1, () => ah.getFile(), audio, sil, opts().pauseMs, (t) => say("إعادة الحساب " + AR(i + 1) + " من " + AR(names.length) + ": " + nm + " — " + t));
+      const nd = await finishStages(doc, 1, () => ah.getFile(), audio, sil, opts().pauseMs, (t) => say("إعادة الحساب " + AR(i + 1) + " من " + AR(names.length) + ": " + nm + " — " + t), true);
       await keepOld(od, nm, doc);
       const w = await (await od.getFileHandle(nm, { create: true })).createWritable(); await w.write(fileText(nd)); await w.close();
       done += 1;
@@ -1028,9 +1072,24 @@ async function addHeaders() {
   finally { busy = false; $("#hdr").disabled = false; paintQueue(); }
 }
 
-// one file
+// one file: picked from the main screen, its surah from its name (as in a folder), else from its sound
+async function onePicked() {
+  const file = $("#file").files[0]; if (!file) return;
+  $("#onerow").hidden = false; $("#onename").textContent = "🎵 " + file.name; $("#one").focus();
+  const n = surahOf(file.name);
+  if (n) { $("#surah").value = n; $("#onehow").textContent = "عرفتُ السورة من اسم الملف."; return; }
+  $("#surah").value = ""; $("#one").disabled = true; $("#onehow").textContent = "أتعرّف على السورة من صوت أول التلاوة… (أول مرة ينزّل النموذج)";
+  try {
+    const r = await surahBySound(file);
+    if ($("#file").files[0] !== file) return;
+    $("#surah").value = r.surah;
+    $("#onehow").textContent = "عرفتُها من صوت أول التلاوة (وأقرب سورة بعدها: " + META.surahs[r.next].name + "). إن كانت غيرها فاخترها.";
+  } catch (e) { console.error(e); $("#onehow").textContent = "لم أتعرّف عليها: اخترها. (" + qlSay(e) + ")"; }
+  finally { if (!busy) $("#one").disabled = false; }
+}
 async function one() {
   const file = $("#file").files[0], surah = +$("#surah").value; if (!file) { say("اختر الملف أولًا."); return; }
+  if (!surah) { say("اختر سورة الملف أولًا."); $("#surah").focus(); return; }
   if (busy) return; busy = true; cancelled = false; $("#one").disabled = true; const t0 = performance.now();
   try {
     const len = await lengthOf(file), r = rate(), eta = () => { $("#eta").textContent = "⏱ مدة الملف " + hm(len) + "، ويستغرق نحو " + hm(len * r) + ($("#rv").checked ? " مع المراجعة" : "") + " · مضى " + hm((performance.now() - t0) / 1000) + "."; };
@@ -1063,7 +1122,8 @@ const KEEP = ["outname", "pause", "back", "rec", "lead", "basmala", "skip", "rv"
 try { const v = JSON.parse(localStorage.getItem("tazmin.settings") || "{}"); KEEP.forEach((id) => { if (!(id in v)) return; const e = $("#" + id); if (e.type === "checkbox") e.checked = !!v[id]; else e.value = v[id]; }); } catch (e) { /* none kept */ }
 KEEP.forEach((id) => $("#" + id).addEventListener("change", () => { const v = {}; KEEP.forEach((x) => { const e = $("#" + x); v[x] = e.type === "checkbox" ? e.checked : e.value; }); try { localStorage.setItem("tazmin.settings", JSON.stringify(v)); } catch (e) { /* private window */ } }));
 $("#recut").onclick = recutAll;
-$("#pick").onclick = pick; $("#start").onclick = runQueue; $("#one").onclick = one; $("#openrev").onclick = openForReview;
+$("#pick").onclick = pick; $("#start").onclick = runQueue; $("#one").onclick = one;
+$("#onepick").onclick = () => { $("#file").value = ""; $("#file").click(); }; $("#file").onchange = onePicked; $("#openrev").onclick = openForReview;
 $("#pausebtn").onclick = () => { paused = !paused; $("#pausebtn").textContent = paused ? "▶ استأنف" : "⏸ إيقاف مؤقت"; say(paused ? "متوقف مؤقتًا…" : "استؤنف."); };
 $("#rv").onchange = $("#skip").onchange = () => paintEta();
 $("#cancel").onclick = () => { if (confirm("يُلغى الطابور بعد المقطع الحالي. أتابع؟")) { cancelled = true; paused = false; } };

@@ -23,13 +23,23 @@
      mark), none had 10 ms of quiet; every stop (an ayah's end, a stop mark, Munajjam's corrected file) had at least 160 ms.
      Badr al-Turki's al-Anfal: the model often carries a word 0.2 s into the silence after it, so a stop at an ayah's end can
      leave a gap under min_pause; the silence is measured on into the words' edges. */
-  const QUIET_PART = 0.25, QUIET_MIN = 0.1, TOUCH = 0.1, EDGES = "sound at stops, 4";   // EDGES: the rule's name in the file (a new rule, a new name)
+  const QUIET_PART = 0.25, QUIET_MIN = 0.1, TOUCH = 0.1, EDGES = "sound at stops, 5";   // EDGES: the rule's name in the file (a new rule, a new name)
   function silences(levels) {
     const so = Array.from(levels).filter((v) => v > -90).sort((a, b) => a - b);
     if (so.length < 100) return null;
     const at = (q) => so[Math.floor(q * (so.length - 1))], floor = at(0.02), speech = at(0.9), line = floor + QUIET_PART * (speech - floor);
-    const edge = floor + (QUIET_PART / 2) * (speech - floor);   // where a sound begins or ends: half as far from the silence
+    // where a sound begins or ends: half as far from the silence, and above the recording's own hiss (Yahfadh al-Shinqiti's
+    // al-Baqara, Ahmad, 13 Dec: «لا يقف عند حد الصوت الحقيقي عند بدء الجملة»: the hiss in its silences, -30 dB, came up to
+    // -27.6 in a tenth of its moments, over the half way of -29.8, so the silence under it broke into pieces of 10-20 ms and a
+    // sentence began where the hiss dipped, in 66 of 823 up to 0.66 s before the voice). Of a clean recording the hiss is far
+    // under the half way, which stays
+    const hush = Array.from(levels).filter((v) => v > -90 && v < line).sort((a, b) => a - b);
+    const edge = Math.max(floor + (QUIET_PART / 2) * (speech - floor), hush.length ? hush[Math.floor(0.9 * (hush.length - 1))] : -Infinity);
     // the stretches under a level from frame A to B, 30 ms or longer (a dip of 10-20 ms inside the voice is not silence)
+    // a sound: 30 ms or longer over the line; a burst of 10-20 ms of the hiss in a silence is not one (Yahfadh's al-Baqara
+    // 264: -26.8 dB for 20 ms, 0.28 s before «وَاللَّهُ», and the sentence began there). up: from frame i on; down: up to i
+    const up = (i, H) => { for (let j = i; j < Math.min(H, i + 3); j++) if (levels[j] < line) return false; return true; };
+    const down = (i, L) => { for (let j = i; j > Math.max(L - 1, i - 3); j--) if (levels[j] < line) return false; return true; };
     const runs = (A, B, lim) => { const out = []; let x = -1; for (let i = A; i <= B; i++) { const q = i < B && levels[i] < lim; if (q && x < 0) x = i; if (!q && x >= 0) { if (i - x >= 3) out.push([x, i]); x = -1; } } return out; };
     return {
       floor, speech, line, edge,
@@ -54,8 +64,8 @@
         if (b > a) runs(Math.max(0, Math.ceil(a * 100 - 1e-6)), Math.min(levels.length, Math.floor(b * 100 + 1e-6)), line).forEach(([x, y]) => { if (i0 < 0) i0 = x; i1 = y; });
         if (i0 < 0) return this.around(a, b, lo, hi);
         const L = Math.max(0, Math.ceil((lo == null ? a : lo) * 100 - 1e-6)), H = Math.min(levels.length, Math.floor((hi == null ? b : hi) * 100 + 1e-6));
-        while (i0 - 1 >= L && levels[i0 - 1] < line) i0 -= 1;
-        while (i1 < H && levels[i1] < line) i1 += 1;
+        while (i0 - 1 >= L && !down(i0 - 1, L)) i0 -= 1;
+        while (i1 < H && !up(i1, H)) i1 += 1;
         return [i0 / 100, i1 / 100];
       },
       longest(a, b) {   // the longest quiet stretch between a and b seconds: [start, end] in seconds, or null
@@ -79,8 +89,8 @@
         if (!q && lo != null && hi != null) q = this.longest(a - (a - lo) / 2, b + (hi - b) / 2);
         if (!q) return null;
         let s0 = Math.round(q[0] * 100), s1 = Math.round(q[1] * 100); const L = Math.max(0, Math.ceil((lo == null ? a : lo) * 100 - 1e-6)), H = Math.min(levels.length, Math.floor((hi == null ? b : hi) * 100 + 1e-6));
-        while (s0 - 1 >= L && levels[s0 - 1] < line) s0 -= 1;
-        while (s1 < H && levels[s1] < line) s1 += 1;
+        while (s0 - 1 >= L && !down(s0 - 1, L)) s0 -= 1;
+        while (s1 < H && !up(s1, H)) s1 += 1;
         // a quiet away from the meeting of the two words is not a stop between them: the reciter stopped inside the word's
         // time and began again, a going back the model did not follow (at-Tawba 4: أَحَدًا, then a stop, then «وَلَمْ يُظَاهِرُوا…»
         // again, all of it given to أَحَدًا; taken for a stop before it, it gave the first أَحَدًا to عَلَيْكُمْ)
