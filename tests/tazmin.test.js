@@ -215,6 +215,22 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const lv2 = new Float32Array(600).fill(-6); for (let i = 300; i < 368; i++) lv2[i] = -120; lv2[370] = -120; lv2[371] = -120; for (let i = 0; i < 20; i++) lv2[i] = -120;
   if (!mj.silences(lv2).pause(3.7, 3.78, 0.3, 2, 5)) fails.push("munajjam pause: a dip of 20 ms in the gap hid the silence beside it");
 }
+// the silence level from the recitation alone (Mustafa Ismail's al-Fatiha, 17 Dec: 1 s of near digital silence before a short
+// file, -85 dB, made the level -80 and no stop at -50 was found, one sentence); and no word begins inside the isti'adha (that
+// file and 34 of Badr al-Turki's: بِسْمِ began where the isti'adha began)
+{
+  const mj = require("../munajjam.js");
+  const lv = new Float32Array(1000).fill(-6); for (let i = 0; i < 100; i++) lv[i] = -85; for (let i = 980; i < 1000; i++) lv[i] = -120;
+  [[400, 470], [600, 670], [800, 870]].forEach(([a, b]) => { for (let i = a; i < b; i++) lv[i] = -50; });
+  const sil = mj.silences(lv), V = (a, i, w, s, e) => ({ ayah_number: a, word_index: i, word: w, start: s, end: e, is_repetition: false });
+  if (!sil || !(sil.line > -50)) fails.push("munajjam silences: the quiet before the recitation set its level: " + (sil && sil.line));
+  const ist = [V(-1, 1, "i", 1, 4)], ws = [V(1, 1, "a", 1, 6), V(2, 1, "b", 6, 8), V(3, 1, "c", 8, 9.8)];
+  const d = { surah_number: 1, min_pause: 0.3, istiadha: { start: 1, end: 4, words: ist }, basmala: null, ayahs: ws.map((w) => ({ ayah_number: w.ayah_number, start: w.start, end: w.end, words: [w] })),
+    breath_groups: [{ start_time: 1, end_time: 9.8, is_repetition: false, words: ws.map((w) => Object.assign({}, w)) }] };
+  const r = mj.regroup(d, sil), got = r.ayahs.map((a) => a.words[0].start + "-" + a.words[0].end).join(" ") + " | " + r.breath_groups.length + " | " + r.istiadha.start + "-" + r.istiadha.end;
+  if (got !== "4.7-6 6.7-8 8.7-9.8 | 3 | 1-4") fails.push("munajjam regroup with the isti'adha: " + got);
+  if (JSON.stringify(mj.regroup(r, sil)) !== JSON.stringify(r)) fails.push("munajjam regroup with the isti'adha: a second pass moved something");
+}
 // an entry after the first words (the isti'adha): a recording without them begins there; one with them still reads them
 {
   const P = [2, 3, 4], pw = [0, 0, 1], { st, unitState } = tz.states(P, pw), entry = unitState[2] - 1, C = 5;

@@ -24,8 +24,23 @@
      Badr al-Turki's al-Anfal: the model often carries a word 0.2 s into the silence after it, so a stop at an ayah's end can
      leave a gap under min_pause; the silence is measured on into the words' edges. */
   const QUIET_PART = 0.25, QUIET_MIN = 0.1, TOUCH = 0.1, EDGES = "sound at stops, 5";   // EDGES: the rule's name in the file (a new rule, a new name)
+  /* The levels are taken between the recording's first sound and its last: the quiet before and after it is the file's, not
+     the recitation's (Mustafa Ismail's al-Fatiha, a studio recording, Ahmad, 17 Dec: «جعل السورة كلها جملة واحدة»: 1.0 s of
+     near digital silence before the isti'adha, -80 to -88 dB, was over 2% of a file of 46 s, so the silence level was -80.7 and
+     the line -61.4 dB, while its stops between the ayat sit at -54 to -41: not one was found). A sound: 30 ms or more over the
+     middle level of the file */
+  function recitation(levels) {
+    const all = Array.from(levels), so = all.filter((v) => v > -90).sort((a, b) => a - b);
+    if (so.length < 100) return so;
+    const mid = so[Math.floor(0.5 * (so.length - 1))], loud = (i) => levels[i] >= mid && levels[i + 1] >= mid && levels[i + 2] >= mid;
+    let a = 0, b = all.length - 3;
+    while (a <= b && !loud(a)) a += 1;
+    while (b >= a && !loud(b)) b -= 1;
+    const inner = all.slice(a, b + 3).filter((v) => v > -90).sort((x, y) => x - y);
+    return inner.length >= 100 ? inner : so;
+  }
   function silences(levels) {
-    const so = Array.from(levels).filter((v) => v > -90).sort((a, b) => a - b);
+    const so = recitation(levels);
     if (so.length < 100) return null;
     const at = (q) => so[Math.floor(q * (so.length - 1))], floor = at(0.02), speech = at(0.9), line = floor + QUIET_PART * (speech - floor);
     // where a sound begins or ends: half as far from the silence, and above the recording's own hiss (Yahfadh al-Shinqiti's
@@ -33,7 +48,7 @@
     // -27.6 in a tenth of its moments, over the half way of -29.8, so the silence under it broke into pieces of 10-20 ms and a
     // sentence began where the hiss dipped, in 66 of 823 up to 0.66 s before the voice). Of a clean recording the hiss is far
     // under the half way, which stays
-    const hush = Array.from(levels).filter((v) => v > -90 && v < line).sort((a, b) => a - b);
+    const hush = so.filter((v) => v < line);
     const edge = Math.max(floor + (QUIET_PART / 2) * (speech - floor), hush.length ? hush[Math.floor(0.9 * (hush.length - 1))] : -Infinity);
     // the stretches under a level from frame A to B, 30 ms or longer (a dip of 10-20 ms inside the voice is not silence)
     // a sound: 30 ms or longer over the line; a burst of 10-20 ms of the hiss in a silence is not one (Yahfadh's al-Baqara
@@ -274,7 +289,13 @@
        often carries a word into the silence (an-Nisa 15, سَبِيلًا 0.8 s past the voice), and the cut, in the middle of the
        silence, would fall inside it. Words inside a sentence keep the model's times. */
     // the stops, decided once on the times as they came (before any edge moves): the word each one comes before
+    // the isti'adha's words too: the recitation's first sound is its own, and the stop after it is a stop (Mustafa Ismail's
+    // al-Fatiha, 17 Dec: without them بِسْمِ was the first word, and began where the isti'adha began)
     const all = flat.slice(); if (out.basmala && out.basmala.words) out.basmala.words.forEach((w) => { if (w.start != null && w.end != null) all.push(w); });
+    // no word after it begins inside it: a file regrouped so before (Badr al-Turki's surahs, WAV: 34 short surahs, بِسْمِ from
+    // 0.14 s) has that word begin where the isti'adha ends, and the stop between them finds its edges from the sound
+    const ist = out.istiadha && out.istiadha.words ? out.istiadha.words.filter((w) => w.start != null && w.end != null) : [];
+    if (ist.length) { const e = Math.max(...ist.map((w) => w.end)); all.forEach((w) => { if (w.start < e && w.end > e) w.start = e; }); ist.forEach((w) => all.push(w)); }
     all.sort((x, y) => x.start - y.start);
     const findStops = () => {
       const st = new Set();
@@ -301,6 +322,7 @@
       const span = (x, ws) => { const v = ws.filter((w) => w.start != null && w.end != null); if (v.length) { x.start = r(Math.min(...v.map((w) => w.start))); x.end = r(Math.max(...v.map((w) => w.end))); } };
       out.ayahs.forEach((a) => span(a, a.words || []));
       if (out.basmala && out.basmala.words) span(out.basmala, out.basmala.words);
+      if (out.istiadha && out.istiadha.words) span(out.istiadha, out.istiadha.words);
       out.word_edges = EDGES;
       stops = findStops();   // the sentences from the edges as they now are: a second pass, moving nothing, finds the same
     }
