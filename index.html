@@ -118,7 +118,7 @@
   <section class="card">
     <div class="row">
       <button id="pick" class="main">📁 اختر مجلد المصحف</button>
-      <button id="onepick" class="main">🎵 زمّن ملفًا واحدًا</button><input id="file" type="file" accept="audio/*" hidden>
+      <button id="onepick" class="main">🎵 زمّن ملفًا واحدًا</button>
       <button id="start" class="main" hidden>▶ ابدأ تزمين المجلد</button><button id="pausebtn" hidden>⏸ إيقاف مؤقت</button><button id="cancel" hidden>✕ إلغاء</button>
       <button id="qopen" hidden>📋 السور</button>
       <button id="setopen" class="ghost">⚙ الإعدادات</button>
@@ -525,7 +525,19 @@ async function pick() {
   // all to be timed again: then «ابدأ» does it)
   if ($("#skip").checked && queue.some((q) => q.state === "old")) runQueue(true);
 }
-async function outDir(create) { try { return await dirHandle.getDirectoryHandle($("#outname").value.trim() || "alignments_tajweedformer", { create }); } catch (e) { return null; } }
+async function outDir(create, base = dirHandle) { try { return await base.getDirectoryHandle($("#outname").value.trim() || "alignments_tajweedformer", { create }); } catch (e) { return null; } }
+// a surah's timing written in its folder, a folder's or one file's alike: timed again, the file before is kept, and the
+// places changed by hand in it stay as they were
+async function writeTimed(out, surah, doc) {
+  const nm = outFile(surah); let d = doc;
+  if (await exists(out, nm)) {
+    const old = JSON.parse(await (await (await out.getFileHandle(nm)).getFile()).text());
+    await keepOld(out, nm, old);
+    if ((old.hand_spans || []).length) { const st = doc.stages; d = Munajjam.keepHand(doc, old, old.hand_spans); d.stages = st; }
+  }
+  const fh = await out.getFileHandle(nm, { create: true }), w = await fh.createWritable(); await w.write(fileText(d)); await w.close();
+  return { fh, doc: d };
+}
 async function exists(dir, name) { try { await dir.getFileHandle(name); return true; } catch (e) { return false; } }
 const STATE = { wait: ["في الانتظار", ""], had: ["✓ مزمّنة من قبل", "st-done"], old: ["◐ تنقصها مراحل", "st-run"], run: ["⏳ تُزمَّن الآن", "st-run"], done: ["✓ تمّت", "st-done"], err: ["✗ خطأ", "st-err"], skip: ["⤼ تُركت", ""] };
 // what the list shows of each file, with a sign and a word each (not colour alone)
@@ -584,14 +596,7 @@ async function runQueue(onlyOld) {
       if (q.len == null) q.len = await lengthOf(file);
       const doc = await timeFile(file, q.surah, o, (t, p) => { say(META.surahs[q.surah].name + " — " + t); prog("#prog", p); q.part = o.review ? (/المراجعة/.test(t) ? SPEED.time / (SPEED.time + SPEED.review) + (p || 0) * SPEED.review / (SPEED.time + SPEED.review) : (p || 0) * SPEED.time / (SPEED.time + SPEED.review)) : p || 0; }, () => q.h.getFile());
       ran.audio += doc.audio_duration || q.len || 0; ran.secs += (performance.now() - t0) / 1000;
-      // timed again: the file before is kept, and the places changed by hand in it stay as they were
-      let doc2 = doc;
-      if (await exists(out, outFile(q.surah))) {
-        const old = JSON.parse(await (await (await out.getFileHandle(outFile(q.surah))).getFile()).text());
-        await keepOld(out, outFile(q.surah), old);
-        if ((old.hand_spans || []).length) { const st = doc.stages; doc2 = Munajjam.keepHand(doc, old, old.hand_spans); doc2.stages = st; }
-      }
-      const fh = await out.getFileHandle(outFile(q.surah), { create: true }), w = await fh.createWritable(); await w.write(fileText(doc2)); await w.close();
+      await writeTimed(out, q.surah, doc);
       q.state = "done"; q.redo = false; q.note = AR(doc.total_ayahs) + " آية، " + AR(doc.total_breath_groups) + " جملة، " + AR(doc.total_repetitions) + " رجوع" + (doc.review && doc.review.places ? "، " + AR(doc.review.places.length) + " موضع للمراجعة" : "") + (doc.not_timed.length ? "، ⚠ " + AR(doc.not_timed.length) + " كلمة لم تُزمَّن" : "") + " — في " + AR(Math.round((performance.now() - t0) / 1000)) + " ث";
     } catch (e) { console.error(e); const was = q.finishing ? "old" : "wait"; q.finishing = false; if (e.code === "cancelled") { q.state = was; break; } q.state = "err"; q.note = qlSay(e); }
     n += 1; prog("#total", n / todo.length); paintQueue();
@@ -1076,33 +1081,49 @@ async function addHeaders() {
 }
 
 // one file: picked from the main screen, its surah from its name (as in a folder), else from its sound
-async function onePicked() {
-  const file = $("#file").files[0]; if (!file) return;
+let oneHandle = null;
+async function onePick() {
+  try { [oneHandle] = await window.showOpenFilePicker({ id: "tazmin-one", types: [{ description: "صوت التلاوة", accept: { "audio/*": [".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".aac", ".wma"] } }] }); } catch (e) { return; }
+  onePicked(oneHandle);
+}
+async function onePicked(h) {
+  const file = await h.getFile();
   $("#onerow").hidden = false; $("#onename").textContent = "🎵 " + file.name; $("#one").focus();
   const n = surahOf(file.name);
   if (n) { $("#surah").value = n; $("#onehow").textContent = "عرفتُ السورة من اسم الملف."; return; }
   $("#surah").value = ""; $("#one").disabled = true; $("#onehow").textContent = "أتعرّف على السورة من صوت أول التلاوة… (أول مرة ينزّل النموذج)";
   try {
     const r = await surahBySound(file);
-    if ($("#file").files[0] !== file) return;
+    if (oneHandle !== h) return;
     $("#surah").value = r.surah;
     $("#onehow").textContent = "عرفتُها من صوت أول التلاوة (وأقرب سورة بعدها: " + META.surahs[r.next].name + "). إن كانت غيرها فاخترها.";
   } catch (e) { console.error(e); $("#onehow").textContent = "لم أتعرّف عليها: اخترها. (" + qlSay(e) + ")"; }
   finally { if (!busy) $("#one").disabled = false; }
 }
+/* one(): the timing is written beside the file, in the folder's «alignments_tajweedformer» as a folder's surahs are (writeTimed:
+   the file before kept, the places changed by hand kept), not downloaded (Ahmad). The browser does not say which folder a
+   file is in, so the folder is asked for once, opened on the file's own folder, and checked to hold that very file. */
 async function one() {
-  const file = $("#file").files[0], surah = +$("#surah").value; if (!file) { say("اختر الملف أولًا."); return; }
+  const h = oneHandle, surah = +$("#surah").value; if (!h) { say("اختر الملف أولًا."); return; }
   if (!surah) { say("اختر سورة الملف أولًا."); $("#surah").focus(); return; }
-  if (busy) return; busy = true; cancelled = false; $("#one").disabled = true; const t0 = performance.now();
+  if (busy) return;
+  let base = null;
+  try { base = await window.showDirectoryPicker({ id: "tazmin-one-dir", mode: "readwrite", startIn: h }); }
+  catch (e) { say("لم يبدأ التزمين: اختر المجلد الذي فيه الملف (يفتح عليه)، لتُكتب التزمينات فيه كما في تزمين المجلد."); return; }
+  let inIt = false; try { inIt = await (await base.getFileHandle(h.name)).isSameEntry(h); } catch (e) { /* not in it */ }
+  if (!inIt) { say("لم يبدأ التزمين: الملف «" + h.name + "» ليس في المجلد «" + base.name + "». اختر المجلد الذي فيه الملف."); return; }
+  busy = true; cancelled = false; $("#one").disabled = true; const t0 = performance.now();
   try {
+    const file = await h.getFile();
     const len = await lengthOf(file), r = rate(), eta = () => { $("#eta").textContent = "⏱ مدة الملف " + hm(len) + "، ويستغرق نحو " + hm(len * r) + ($("#rv").checked ? " مع المراجعة" : "") + " · مضى " + hm((performance.now() - t0) / 1000) + "."; };
     eta(); const ticker = setInterval(eta, 5000);
-    const doc = await timeFile(file, surah, opts(), (t, p) => { say(t); prog("#prog", p); }).finally(() => clearInterval(ticker));
+    const doc = await timeFile(file, surah, opts(), (t, p) => { say(t); prog("#prog", p); }, () => h.getFile()).finally(() => clearInterval(ticker));
     ran.audio += len; ran.secs += (performance.now() - t0) / 1000;
-    const name = outFile(surah), save = async (d) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([fileText(d)], { type: "application/json" })); a.download = name; a.click(); };
-    await save(doc); window.__lastDoc = doc;
-    say("تمّ في " + AR(Math.round((performance.now() - t0) / 1000)) + " ثانية، ونُزّل الملف " + name + ". راجعه أدناه، و«احفظ» ينزّل نسخة معدّلة.");
-    openEditor(doc, file, save);
+    const out = await outDir(true, base), w = await writeTimed(out, surah, doc); window.__lastDoc = w.doc;
+    say("تمّ في " + AR(Math.round((performance.now() - t0) / 1000)) + " ثانية، وكُتب " + outFile(surah) + " في «" + base.name + "/" + out.name + "» كما في تزمين المجلد. راجعه أدناه، و«احفظ» يحفظه في مكانه.");
+    openEditor(w.doc, file, async (d) => { const x = await w.fh.createWritable(); await x.write(fileText(d)); await x.close(); });
+    // the same folder open in Rased: its list says the surah is timed
+    if (dirHandle && (await dirHandle.isSameEntry(base))) { const q = queue.find((x) => x.name === h.name); if (q) { q.state = "done"; q.redo = false; q.note = "✓ زُمّنت وحدها"; paintQueue(); } }
   } catch (e) { console.error(e); say(qlSay(e)); }
   finally { busy = false; prog("#prog", null); $("#one").disabled = false; }
 }
@@ -1126,7 +1147,7 @@ try { const v = JSON.parse(localStorage.getItem("tazmin.settings") || "{}"); KEE
 KEEP.forEach((id) => $("#" + id).addEventListener("change", () => { const v = {}; KEEP.forEach((x) => { const e = $("#" + x); v[x] = e.type === "checkbox" ? e.checked : e.value; }); try { localStorage.setItem("tazmin.settings", JSON.stringify(v)); } catch (e) { /* private window */ } }));
 $("#recut").onclick = recutAll;
 $("#pick").onclick = pick; $("#start").onclick = runQueue; $("#one").onclick = one;
-$("#onepick").onclick = () => { $("#file").value = ""; $("#file").click(); }; $("#file").onchange = onePicked; $("#openrev").onclick = openForReview;
+$("#onepick").onclick = onePick; $("#openrev").onclick = openForReview;
 $("#pausebtn").onclick = () => { paused = !paused; $("#pausebtn").textContent = paused ? "▶ استأنف" : "⏸ إيقاف مؤقت"; say(paused ? "متوقف مؤقتًا…" : "استؤنف."); };
 $("#rv").onchange = $("#skip").onchange = () => paintEta();
 $("#cancel").onclick = () => { if (confirm("يُلغى الطابور بعد المقطع الحالي. أتابع؟")) { cancelled = true; paused = false; } };
