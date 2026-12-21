@@ -91,7 +91,7 @@
   .ed-rv { margin: 6px 0 10px; } .ed-rv h3 { margin: 4px 0; font-size: 17px; } .ed-rv .ed-ay { grid-template-columns: 70px 1fr 90px; }
   .ed-flag { font-weight: 700; border: 1px dashed var(--gold); border-radius: 6px; padding: 2px 8px; }
   .top { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
-  .about summary { cursor: pointer; color: var(--mute); } .about[open] { flex-basis: 100%; }
+  .about summary { cursor: pointer; color: var(--mute); } .src { margin: 24px 0 8px; text-align: center; color: var(--mute); font-size: 13px; } .about[open] { flex-basis: 100%; }
   button.ghost { border-color: var(--line); color: var(--ink); font-weight: 400; }
   .qsum { margin: 10px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
   .qsum .pill { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 14px; background: var(--card); cursor: pointer; }
@@ -111,6 +111,7 @@
     <h1>راصد <span class="hint">تزمين التلاوات</span></h1>
     <details class="about"><summary>ما هذه الأداة؟</summary>
       <p class="lead">اختر مجلد المصحف فتُزمَّن سوره سورةً بعد سورة، أو ملفًا واحدًا. تخرج أزمنة الآيات والجمل والكلمات بصيغة منجم (format_version 2): الحقيقية من بدء الصوت إلى انتهائه للتتبع والتظليل، ومواضع القص بالسكتات للمقاطع والفيديو، ومعها كل رجوع للقارئ بعد وقف: كل كلمة برقم قراءتها (reading)، وأول كلمة في الرجوع بالكلمة التي رجع منها (back_from). يزمّن رواية حفص عن عاصم وحدها، لأن نموذج Quran Lab ومرجع وحداته عليها؛ وتلاوة برواية أخرى تُطابَق على وحدات حفص فلا تُوثق أزمنتها. يعمل كله على حاسبك: الصوت لا يخرج منه. النموذج (TajweedFormer من Quran Lab) يسمع ويقول متى بدأ كل صوت ومتى انتهى، ولا يحكم على القراءة.</p>
+      <p class="lead">راصد مفتوح المصدر، وهذا مستودعه وفيه آخر نسخة منه وطريقة تشغيله: <a href="https://github.com/ashamsITQAN/rased" target="_blank" rel="noopener" dir="ltr">github.com/ashamsITQAN/rased</a>. رخصته PolyForm Noncommercial 1.0.0: يُستعمل ويُنسخ ويُعدَّل بلا مقابل لغير التجارة، وتبقى مع كل نسخة منه.</p>
       <p class="lead">مراحل كل سورة بالترتيب: أزمنة الكلمات، ثم الجمل والقص، ثم مراجعة الإعادات، ثم الإعادات التي فاتت النموذج. كل ملف يحفظ المراحل التي مرّ بها، فإذا أُضيفت مرحلة أو تحسّنت أُكملت وحدها حين تفتح المجلد، والمواضع التي عدّلتها بيدك تبقى كما تركتها.</p>
     </details>
   </header>
@@ -179,6 +180,8 @@
     </details>
   </dialog>
   <pre id="dev" hidden></pre>
+  <!-- where Rased comes from, for a copy passed on outside GitHub (Ahmad) -->
+  <p class="src">راصد — أداة تزمين التلاوات، مفتوحة المصدر · المستودع وآخر نسخة: <a href="https://github.com/ashamsITQAN/rased" target="_blank" rel="noopener" dir="ltr">github.com/ashamsITQAN/rased</a> · الرخصة: PolyForm Noncommercial 1.0.0</p>
 </main>
 <script>
 "use strict";
