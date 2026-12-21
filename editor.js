@@ -40,24 +40,40 @@
     const bar = el("div", { class: "ed-bar" },
       btn("⏮ الآية السابقة", "الآية السابقة (↑)", () => stepAyah(-1)), btn("−٢ ث", "رجوع ثانيتين", () => seek(audio.currentTime - 2)),
       playBtn, btn("+٢ ث", "تقدّم ثانيتين", () => seek(audio.currentTime + 2)), btn("الآية التالية ⏭", "الآية التالية (↓)", () => stepAyah(1)),
-      speed, el("label", { class: "ed-chk" }, loop, " كرّر المقطع"), el("label", { class: "ed-chk" }, follow, " تتبّع المؤشر"),
-      btn("＋ تكبير", "تكبير (+)", () => zoom(1.5)), btn("－ تصغير", "تصغير (−)", () => zoom(1 / 1.5)), time);
+      speed, el("label", { class: "ed-chk", title: "يعيد سماع الآية أو الجملة أو الكلمة المختارة من أولها كلما انتهت" }, loop, " كرّر المقطع"),
+      el("label", { class: "ed-chk", title: "تتحرك الموجة مع الصوت فيبقى المؤشر ظاهرًا" }, follow, " تتبّع المؤشر"), time);
+    // the zoom is on the wave itself (＋ － ⤢ ↕), and the keys + − and the wheel: the bar's own two buttons said it again
     playBtn.onclick = () => toggle();
     const rowsBar = el("div", { class: "ed-rows", role: "radiogroup", "aria-label": "الصف النشط" });
-    const rowBtns = ROWS.map(([k, name], i) => { const b = el("button", { role: "radio", title: "اختر الصف (" + AR(i + 1) + ")", onclick: () => setActive(k) }, name); rowsBar.append(b); return [k, b]; });
+    const rowBtns = ROWS.map(([k, name], i) => { const b = el("button", { role: "radio", title: "الصف الذي تعدّله: صف " + name + " وحده يتحرك، والصفّان الآخران لا يتحركان معه (المفتاح " + AR(i + 1) + ")", onclick: () => setActive(k) }, name); rowsBar.append(b); return [k, b]; });
     const dlg = el("dialog", { class: "ed-dlg", "aria-label": "مواضع المراجعة والسماع" });
-    const dlgBtn = el("button", { title: "مواضع المراجعة والسماع، والإعادات التي أضافها البرنامج" });
+    const dlgBtn = el("button", { title: "ما وجده البرنامج في هذه السورة: ⚑ مواضع المراجعة، و⏸ مواضع للسماع بأذنك، و↺ الإعادات التي أضافها وحده، و⏹ سكتات رؤوس الآي. اضغط أيّها يُسمعك موضعه" });
     dlgBtn.onclick = () => { paintRv(); dlg.showModal(); };
     const apartBtn = el("button", { "aria-pressed": "false", title: "حدّ مشترك بين كلمتين (أو آيتين أو جملتين) يتحرك منه طرف واحد ويبقى الآخر، فتفتح بينهما سكتة. اسحبه إلى اليمين فتتحرك بداية التالية، أو إلى اليسار فتتحرك نهاية السابقة. وتبقى بداية أول كلمة مع بداية آيتها وجملتها. يعمل كذلك بالضغط على Alt أثناء السحب." });
     const paintApart = () => { apartBtn.setAttribute("aria-pressed", String(!!S.apart)); apartBtn.textContent = S.apart ? "✂ الفصل مفعّل: طرف واحد يتحرك" : "⛓ الحدود مربوطة (اضغط للفصل)"; apartBtn.classList.toggle("on", !!S.apart); };
     apartBtn.onclick = () => { S.apart = !S.apart; paintApart(); }; paintApart();
     const tools = el("div", { class: "ed-tools" },
-      btn("M  انقل أقرب علامة إلى المؤشر", "M", () => moveNearest()), btn("[  البداية عند المؤشر", "[", () => setEdge("start")), btn("]  النهاية عند المؤشر", "]", () => setEdge("end")),
-      apartBtn, btn("قسّم الجملة عند المؤشر", "يقسم الجملة التي فيها المؤشر", () => splitGroup()), btn("ادمج الجملة مع التالية", "يدمج الجملة المختارة مع التي بعدها", () => mergeGroup()),
-      btn("↶ تراجع", "Ctrl+Z", () => undo()), btn("استرجع التزمين الأصلي", "يعيد الأزمنة كما فُتحت", () => { if (confirm("تُلغى كل تعديلاتك منذ فتح الملف. أتابع؟")) { push(true); S.T = JSON.parse(S.orig); S.doc = S.origDoc; S.sel = null; mark(); } }),
+      btn("M  انقل أقرب علامة إلى المؤشر", "أقرب حدّ إلى المؤشر في الصف الذي تعدّله ينتقل إلى موضع المؤشر، بداية كان أو نهاية (المفتاح M)", () => moveNearest()),
+      btn("[  البداية عند المؤشر", "بداية المختار (آية أو جملة أو كلمة) تصير عند المؤشر (المفتاح [)", () => setEdge("start")), btn("]  النهاية عند المؤشر", "نهاية المختار تصير عند المؤشر (المفتاح ])", () => setEdge("end")),
+      apartBtn, btn("قسّم الجملة عند المؤشر", "الجملة التي فيها المؤشر تصير جملتين عنده: لسكتة لم تُرصد", () => splitGroup()), btn("ادمج الجملة مع التالية", "الجملة المختارة والتي بعدها تصيران جملة واحدة: لجملتين لا سكتة بينهما", () => mergeGroup()),
+      btn("↶ تراجع", "يلغي آخر تعديل، واحدًا بعد واحد (Ctrl+Z)", () => undo()), btn("استرجع التزمين الأصلي", "يلغي كل تعديلاتك منذ فتحت السورة، فتعود الأزمنة كما فُتحت", () => { if (confirm("تُلغى كل تعديلاتك منذ فتح الملف. أتابع؟")) { push(true); S.T = JSON.parse(S.orig); S.doc = S.origDoc; S.sel = null; mark(); } }),
       btn("↺ أضف إعادة", "في الكلمة المختارة إعادة لم تُرصد: ضع المؤشر حيث بدأ القارئ يعيد، ثم اختر الكلمة التي رجع إليها", () => repeatAsk()),
       btn("🗑 احذف", "يحذف المختار (أو زر Delete): كلمة لم يقلها القارئ هنا، أو إعادة ↺ لا داعي لها (تُحذف كلماتها المعادة وتبقى الجملة)، أو جملة فارغة، أو جملة عادية فتُضم إلى التي قبلها، أو موضع «⏸ للسماع» ليس فيه رجوع", () => remove()),
-      btn("💾 احفظ", "Ctrl+S", () => save()), dlgBtn);
+      btn("💾 احفظ", "يكتب تعديلاتك في ملف التزمين نفسه، وتبقى المواضع التي عدّلتها بيدك إذا أكمل البرنامج المراحل بعدُ (Ctrl+S)", () => save()), dlgBtn);
+    /* What each button does, in the screen itself (Ahmad, 21 Dec: «أزرار كثيرة انتقلت من منجم لراصد أريد أن يكون هناك تعريف
+       بها»): shut at first, and kept open or shut for the next surah as the reviewer leaves it. The same words are each
+       button's own title. */
+    const HELP = [
+      ["السماع والتنقل", [["▶ تشغيل", "يشغّل الصوت من المؤشر أو يوقفه (المسافة)."], ["⏮ الآية السابقة · الآية التالية ⏭", "إلى أول الآية قبلها أو بعدها (↑ ↓)."], ["−٢ ث · +٢ ث", "رجوع ثانيتين أو تقدّمهما."], ["×١", "سرعة التشغيل."], ["كرّر المقطع", "يعيد سماع المختار من أوله كلما انتهى."], ["تتبّع المؤشر", "تتحرك الموجة مع الصوت."], ["＋ － ⤢ ↕ على الموجة", "تكبير وتصغير (أو عجلة الماوس حيث تشير)، والسورة كلها (0)، وارتفاع الموجة لتظهر التلاوة الهادئة."]]],
+      ["الصفوف", [["الآيات · الجمل · الكلمات", "الصف الذي تعدّله (1 2 3). كل صف يتحرك وحده، فتحريك كلمة لا يحرك آيتها ولا جملتها. اضغط شيئًا في الصف يُختر ويُسمع، و→ إلى ما بعده و← إلى ما قبله."]]],
+      ["تعديل الحدود", [["السحب بالماوس", "اسحب حدّ أي شيء في الصف إلى حيث يبدأ الصوت أو ينتهي."], ["M انقل أقرب علامة إلى المؤشر", "أقرب حد إلى المؤشر في الصف ينتقل إليه."], ["[ البداية · ] النهاية عند المؤشر", "بداية المختار أو نهايته تصير عند المؤشر."], ["⛓ الحدود مربوطة · ✂ الفصل", "الشيئان المتلاصقان يتحرك حدّهما معًا. في «الفصل» يتحرك طرف واحد فتنفتح بينهما سكتة (أو اسحب مع Alt)."]]],
+      ["الجمل والإعادات", [["قسّم الجملة عند المؤشر · ادمج الجملة مع التالية", "البرنامج يقسم الجمل عند السكتات وحده؛ هذان لما أخطأ فيه."], ["↺ أضف إعادة", "رجع القارئ فأعاد كلمات ولم يرصدها البرنامج: ضع المؤشر حيث بدأ يعيد، واختر الكلمة التي رجع إليها أو «✦ اختر آليًا»."], ["🗑 احذف", "يحذف المختار (Delete): كلمة لم يقلها القارئ هنا، أو إعادة ↺ لا داعي لها، أو جملة فتُضم إلى التي قبلها، أو موضع «⏸ للسماع» ليس فيه شيء."], ["⚑ المراجعة · ⏸ للسماع · ↺ آليًا", "ما وجده البرنامج: مواضع المراجعة، ومواضع لتسمعها بأذنك، والإعادات التي أضافها وحده. اضغط الموضع يُسمعك إياه."]]],
+      ["الحفظ", [["↶ تراجع", "يلغي آخر تعديل (Ctrl+Z)."], ["استرجع التزمين الأصلي", "يلغي كل تعديلاتك منذ فتحت السورة."], ["💾 احفظ", "يكتب في ملف التزمين نفسه (Ctrl+S). ما عدّلته بيدك يبقى كما هو إذا أكمل البرنامج مراحل جديدة بعد ذلك."]]],
+    ];
+    const help = el("details", { class: "ed-help" }, el("summary", {}, "؟ دليل الأزرار"),
+      ...HELP.map(([h, rows]) => el("section", {}, el("h3", {}, h), el("dl", {}, ...rows.flatMap(([b, t]) => [el("dt", {}, b), el("dd", {}, t)])))));
+    try { help.open = localStorage.getItem("tazmin-help") === "1"; } catch (e) {}
+    help.ontoggle = () => { try { localStorage.setItem("tazmin-help", help.open ? "1" : "0"); } catch (e) {} };
     const canvas = el("canvas", { class: "ed-canvas", tabindex: "0", "aria-label": "موجة الصوت وصفوف الآيات والجمل والكلمات" });
     const detail = el("div", { class: "ed-detail" });
     const rpBox = el("div", { class: "ed-rp", role: "region", "aria-label": "إضافة إعادة" }); rpBox.hidden = true;
@@ -148,7 +164,7 @@
     // a scrollbar under the wave when it is zoomed in (Ahmad, 10 Dec): drag its thumb, or press the track to go there
     const thumb = el("div", { class: "ed-thumb", role: "scrollbar", "aria-orientation": "horizontal", "aria-label": "موضع العرض في السورة", tabindex: "-1" });
     const track = el("div", { class: "ed-track" }, thumb);
-    host.append(bar, el("div", { class: "ed-mid" }, rowsBar, tools), canvas, track, detail, rpBox, listBar, el("div", { class: "ed-lower" }, list, textBox), dlg, audio);
+    host.append(help, bar, el("div", { class: "ed-mid" }, rowsBar, tools), canvas, track, detail, rpBox, listBar, el("div", { class: "ed-lower" }, list, textBox), dlg, audio);
     const ctx = canvas.getContext("2d");
 
     // peaks for the waveform
