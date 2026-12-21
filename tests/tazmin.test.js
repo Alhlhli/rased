@@ -300,6 +300,26 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const r = mj.dropWord(d, { ayah_number: 50, word_index: 9, start: 2.98 }, "model");
   if (!r.doc || r.doc.words_dropped[0].by !== "model" || /manual/.test(r.doc.method || "")) fails.push("munajjam dropWord by the model: marked as by hand");
 }
-console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
-fails.slice(0, 20).forEach((x) => console.log("  " + x));
-if (!checked || fails.length) process.exit(1);
+// A WAV written as RF64 (al-Baqara at 48 kHz from a recorder, 2.5 GB: Zafar al-Qulaib, Hasan al-Daghriri, Majid al-Zamil;
+// Ahmad) is read piece by piece as a RIFF one is: its data size from the ds64 chunk, not the 0xFFFFFFFF of its data chunk, so
+// a chunk after the samples is not taken for sound. The same samples as a RIFF of them, and its length from its header.
+const wavs = (async () => {
+  const au = require("../audio.js"), n = 4000, S = Int16Array.from({ length: n }, (_, i) => Math.round(Math.sin(i / 7) * 12000));
+  const fmt = Buffer.alloc(24); fmt.write("fmt ", 0); fmt.writeUInt32LE(16, 4); fmt.writeUInt16LE(1, 8); fmt.writeUInt16LE(1, 10); fmt.writeUInt32LE(16000, 12); fmt.writeUInt32LE(32000, 16); fmt.writeUInt16LE(2, 20); fmt.writeUInt16LE(16, 22);
+  const pcm = Buffer.from(S.buffer), tail = Buffer.alloc(8 + 40, 0x7f); tail.write("LIST", 0); tail.writeUInt32LE(40, 4);   // loud bytes after the samples
+  const data = (size) => { const b = Buffer.alloc(8); b.write("data", 0); b.writeUInt32LE(size, 4); return b; };
+  const riff = (body, id) => { const b = Buffer.alloc(12); b.write(id, 0); b.writeUInt32LE(id === "RIFF" ? 4 + body.length : 0xffffffff, 4); b.write("WAVE", 8); return Buffer.concat([b, body]); };
+  const ds = Buffer.alloc(36); ds.write("ds64", 0); ds.writeUInt32LE(28, 4); ds.writeUInt32LE(pcm.length, 16); ds.writeUInt32LE(n, 24);   // riff size, data size, sample count (low words)
+  const files = { RIFF: riff(Buffer.concat([fmt, data(pcm.length), pcm, tail]), "RIFF"), RF64: riff(Buffer.concat([ds, fmt, data(0xffffffff), pcm, tail]), "RF64") };
+  const got = {};
+  for (const [k, b] of Object.entries(files)) {
+    const f = Object.assign(new Blob([b]), { name: k + ".wav" }), a = await au.openAudio(f), x = await a.read(0, n + 100);
+    got[k] = { secs: await au.wavSeconds(f), length: a.length, same: x.length === n && x.every((v, i) => Math.abs(v - S[i] / 32768) < 1e-6) };
+  }
+  if (JSON.stringify(got.RF64) !== JSON.stringify({ secs: 0.25, length: n, same: true }) || JSON.stringify(got.RIFF) !== JSON.stringify(got.RF64)) fails.push("audio RF64: " + JSON.stringify(got));
+})().catch((e) => fails.push("audio RF64: " + e.message));
+wavs.then(() => {
+  console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
+  fails.slice(0, 20).forEach((x) => console.log("  " + x));
+  if (!checked || fails.length) process.exit(1);
+});

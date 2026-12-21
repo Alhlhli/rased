@@ -29,17 +29,23 @@
     return { bytes, size };
   }
 
+  /* A WAV over 4 GB, or one a recorder wrote as if it may be (Zafar al-Qulaib's, Hasan al-Daghriri's and Majid al-Zamil's
+     al-Baqara at 48 kHz, 2.5 GB, Ahmad), is RF64 (EBU Tech 3306; BW64 is the same): its data chunk says 0xFFFFFFFF and a ds64
+     chunk before it holds the true size in 64 bits. Not known here, it was taken for a file to decode whole, which no
+     browser can for 2.5 GB, so it was never timed until saved again as a plain RIFF. */
   async function wavInfo(file, src) {
     const h = new DataView(await src.bytes(0, Math.min(file.size, 1 << 16)));
     const tag = (o) => String.fromCharCode(h.getUint8(o), h.getUint8(o + 1), h.getUint8(o + 2), h.getUint8(o + 3));
-    if (h.byteLength < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
-    let o = 12, fmt = null;
+    if (h.byteLength < 12 || !["RIFF", "RF64", "BW64"].includes(tag(0)) || tag(8) !== "WAVE") return null;
+    let o = 12, fmt = null, ds64 = null;
     while (o + 8 <= h.byteLength) {
       const id = tag(o), size = h.getUint32(o + 4, true);
+      if (id === "ds64" && size >= 24) ds64 = h.getUint32(o + 16, true) + h.getUint32(o + 20, true) * 2 ** 32;   // after the RIFF size: the data size, low then high
       if (id === "fmt ") { let format = h.getUint16(o + 8, true); if (format === 0xfffe && size >= 26) format = h.getUint16(o + 32, true); fmt = { format, channels: h.getUint16(o + 10, true), rate: h.getUint32(o + 12, true), bits: h.getUint16(o + 22, true) }; }
       if (id === "data") {
         if (!fmt || !((fmt.format === 1 && [16, 24, 32].includes(fmt.bits)) || (fmt.format === 3 && [32, 64].includes(fmt.bits)))) return null;
-        const bytes = Math.min(size === 0xffffffff || size === 0 ? file.size - o - 8 : size, file.size - o - 8);
+        const said = size === 0xffffffff ? (ds64 != null ? ds64 : file.size - o - 8) : size === 0 ? file.size - o - 8 : size;
+        const bytes = Math.min(said, file.size - o - 8);
         return Object.assign(fmt, { data: o + 8, frame: (fmt.bits / 8) * fmt.channels, frames: Math.floor(bytes / ((fmt.bits / 8) * fmt.channels)) });
       }
       o += 8 + size + (size & 1);
@@ -219,6 +225,9 @@
     return Array.from(H, (x) => x.toString(16).padStart(8, "0")).join("");
   }
 
-  const api = { openAudio, sha256, RATE };
+  // a WAV's length in seconds from its own header (RF64 too, which a browser's player may not read), else null
+  async function wavSeconds(file) { const w = await wavInfo(file, source(file)); return w ? w.frames / w.rate : null; }
+
+  const api = { openAudio, sha256, wavSeconds, RATE };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TazminAudio = api;
 })(typeof self !== "undefined" ? self : this);

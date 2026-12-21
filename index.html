@@ -200,7 +200,8 @@ const say = (t) => { $("#status").textContent = t; };
 const SPEED = { time: 0.125, review: 0.16 }, ran = { audio: 0, secs: 0 };
 const hm = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return h ? AR(h) + " س " + AR(m) + " د" : m ? AR(m) + " د" : AR(sec) + " ث"; };
 const rate = () => (ran.audio > 120 ? ran.secs / ran.audio : SPEED.time + ($("#rv").checked ? SPEED.review : 0));
-function lengthOf(file) {   // seconds, from the file's header, by the browser
+async function lengthOf(file) {   // seconds, from the file's header: a WAV's read here (RF64 too), any other by the browser
+  try { const s = await TazminAudio.wavSeconds(file); if (s) return s; } catch (e) { /* the browser's then */ }
   return new Promise((res) => {
     const a = new Audio(), url = URL.createObjectURL(file), done = (v) => { URL.revokeObjectURL(url); a.removeAttribute("src"); res(v); };
     a.preload = "metadata"; a.onloadedmetadata = () => done(isFinite(a.duration) ? a.duration : 0); a.onerror = () => done(0); a.src = url; setTimeout(() => done(0), 15000);
