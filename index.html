@@ -343,7 +343,9 @@ const STAGES = [
   // 3: the silence level from the recitation alone, the quiet before its first sound and after its last left out (Mustafa
   // Ismail's al-Fatiha, Ahmad, 17 Dec: one sentence for the whole surah); a file whose sentences come out the same keeps the
   // stages after it as they are
-  { key: "sentences", v: 3, name: "الجمل والقص" },
+  // 4: inside an ayah at no stop mark, a quiet no longer than the reader's own hold of a doubled plosive is that letter's,
+  // not a stop (Muhammad al-Zubaidi's Al 'Imran 72, «وَقَالَت | طَّائِفَةٌ», Ahmad, 21 Dec; Munajjam.holdOf)
+  { key: "sentences", v: 4, name: "الجمل والقص" },
   { key: "recheck", v: 1, name: "مراجعة الإعادات" },
   // 2: a place to listen to at an ayah's first word, with no going back, is the stop at the ayah's end (an-Nisa 74, Ahmad)
   // 3: the going back the timing head fits best, without the measure of lengths (al-Anfal 26, Ahmad)

@@ -114,36 +114,48 @@
       },
       // a pause: the sound goes quiet in the gap, the gap or that silence lasting min at least
       // (a silence of min or more inside a word's time is a stop the model's times hid: fluent recitation has none)
-      pause(a, b, min, lo, hi) {
+      // held: inside an ayah with no stop mark, the longest quiet this reader holds for a stopped letter (holdOf): a quiet no
+      // longer than that is the letter's, not a stop, however long the gap the model left around it
+      pause(a, b, min, lo, hi, held) {
         const q = b >= a && this.around(a, b, lo, hi); if (!q) return false;
         const len = q[1] - q[0], inGap = q[0] <= b + 1e-9 && q[1] >= a - 1e-9;
+        if (held && len <= held + 1e-9) return false;
         return len >= QUIET_MIN - 1e-9 && ((inGap && b - a >= min - 1e-9) || len >= min - 1e-9);
       },
     };
   }
-  /* cutSeq: dry, the cut in the middle of the quiet between two items (of the gap, when the sound never goes quiet in it) */
-  function cutSeq(items, dur, mode, lead, sil) {
+  /* cutSeq: dry, the cut in the middle of the quiet between two items (of the gap, when the sound never goes quiet in it).
+     hand: cuts the reviewer moved (hand_cuts, seconds; Ahmad, 21 Dec: «أريد أن تكون علامة القص يمكن الإمساك بها وتحريكها»):
+     one that lies in the gap between two items (from the end of the sound of one to the start of the next, or before the first
+     and after the last) is the cut there. used, a Set, gets the ones that found their gap. */
+  function cutSeq(items, dur, mode, lead, sil, hand, used) {
+    const own = (lo, hi) => { const t = (hand || []).find((x) => x >= lo - 1e-3 && x <= hi + 1e-3 && hi > lo); if (t != null && used) used.add(t); return t; };
     const r = (x) => Math.round(x * 1000) / 1000;
     items.forEach((it, i) => {
       const prevEnd = i ? items[i - 1].end : 0, gap = it.start - prevEnd;
       let q = gap >= 0 && mode !== "reverb" && sil ? sil.edges(prevEnd, it.start, i ? items[i - 1].start : 0, it.end) : null;
       if (q && (q[0] > it.start + 0.005 || q[1] < prevEnd - 0.005)) q = null;   // a silence at the meeting of the two, not one inside either
-      const b = q ? (q[0] + q[1]) / 2 : gap <= 0 ? it.start : mode === "reverb" ? Math.max(prevEnd, it.start - lead) : prevEnd + gap / 2;   // the middle of the silence, wherever the marks are
+      const h = own(prevEnd, it.start);
+      const b = h != null ? h : q ? (q[0] + q[1]) / 2 : gap <= 0 ? it.start : mode === "reverb" ? Math.max(prevEnd, it.start - lead) : prevEnd + gap / 2;   // the middle of the silence, wherever the marks are
       it.cut_start = r(Math.max(0, b));
       if (i) items[i - 1].cut_end = r(gap <= 0 && !q ? Math.max(items[i - 1].end, it.start) : b);
     });
     const last = items[items.length - 1];
-    if (last) last.cut_end = r(dur == null || dur < last.end ? last.end : mode === "reverb" ? dur : last.end + (dur - last.end) / 2);
+    const h = last && dur != null ? own(last.end, dur) : null;
+    if (last) last.cut_end = r(h != null ? h : dur == null || dur < last.end ? last.end : mode === "reverb" ? dur : last.end + (dur - last.end) / 2);
     return items;
   }
   /* cuts(doc): the cut times of the basmala, the ayat (in time order) and the sentences, from their sound times. */
   function cuts(doc, sil) {
     const mode = doc.recording === "reverb" ? "reverb" : "dry", lead = doc.cut_lead == null ? 0.2 : doc.cut_lead, dur = doc.audio_duration;
     const ok = (x) => x && x.start != null && x.end != null, bas = (ok(doc.istiadha) ? [doc.istiadha] : []).concat(ok(doc.basmala) ? [doc.basmala] : []);
-    cutSeq(bas.concat(doc.ayahs.filter(ok)).sort((a, b) => a.start - b.start), dur, mode, lead, sil);
+    const hand = doc.hand_cuts || [], used = new Set();
+    cutSeq(bas.concat(doc.ayahs.filter(ok)).sort((a, b) => a.start - b.start), dur, mode, lead, sil, hand, used);
     const gs = (doc.breath_groups || []).filter((g) => g.start_time != null).map((g) => ({ g, start: g.start_time, end: g.end_time }));
-    cutSeq(bas.map((b) => ({ start: b.start, end: b.end })).concat(gs), dur, mode, lead, sil);
+    cutSeq(bas.map((b) => ({ start: b.start, end: b.end })).concat(gs), dur, mode, lead, sil, hand, used);
     gs.forEach((x) => { x.g.cut_start = x.cut_start; x.g.cut_end = x.cut_end; });
+    // a cut moved by hand whose gap is gone (the two sentences made one, a word's edge moved over it) goes with it
+    if (doc.hand_cuts) { doc.hand_cuts = hand.filter((t) => used.has(t)).sort((a, b) => a - b); if (!doc.hand_cuts.length) delete doc.hand_cuts; }
     return doc;
   }
 
@@ -202,7 +214,7 @@
     if (doc.basmala && doc.basmala.words) doc.basmala.words.filter(ok).forEach((w) => words.push({ start: w.start, end: w.end, label: w.word, ayah: 0, index: w.word_index, rep: !!w.is_repetition }));
     doc.ayahs.forEach((a) => a.words.filter(ok).forEach((w) => words.push({ start: w.start, end: w.end, label: w.word, ayah: a.ayah_number, index: w.word_index, rep: !!w.is_repetition })));
     const byStart = (x, y) => x.start - y.start;
-    return { ayahs: ayahs.sort(byStart), groups: groups.sort(byStart), words: words.sort(byStart) };
+    return { ayahs: ayahs.sort(byStart), groups: groups.sort(byStart), words: words.sort(byStart), cuts: (doc.hand_cuts || []).slice() };
   }
 
   /* liveGroups(doc, groups, words): the sentences (tiers, seconds) without those left with no word inside the time of a word
@@ -243,6 +255,7 @@
     out.method = /manual/.test(out.method || "") ? out.method : (out.method || "tool") + "+manual";
     if (out.audio_duration == null && dur) out.audio_duration = r(dur);
     if (!out.recording) out.recording = "dry";
+    if (T.cuts) { if (T.cuts.length) out.hand_cuts = T.cuts.map(r); else delete out.hand_cuts; }
     return cuts(out, sil);
   }
 
@@ -263,6 +276,72 @@
       w.gone = true; list.splice(list.indexOf(w), 1); gone += 1;
     });
     if (gone) { (out.breath_groups || []).forEach((g) => { if (g.words && g.words[0] && g.words[0].is_repetition && fixedWord(out.surah_number, g.words[0].ayah_number, g.words[0].word_index)) g.is_repetition = false; }); out.fixed_repeats_dropped = (out.fixed_repeats_dropped || 0) + gone; }
+  }
+  /* holdOf(doc, sil): the longest quiet this reader holds for a stopped letter where no stop can be. A plosive (ء ب ت د ط ض
+     ق ك ج) shuts the voice off before it sounds, and held doubled (shadda, or a letter merged into it) it shuts it off for
+     longer: in a recording with no hiss the shut is silence, and the model's times often leave it between the two words
+     (Ahmad, 21 Dec, Muhammad al-Zubaidi's Al 'Imran 72: «قالت طائفة بينهما جزء من الثانية فيه صمت ووضعت فيه علامة ضللتنا»:
+     0.33 s of silence, -70 dB, before طَّائِفَةٌ, over min_pause, so a sentence ended at وَقَالَت). It is measured on the
+     recording itself: in every word where such a letter follows a voiced one (فَاتَّقُوا, الْمُتَّقِينَ, حَقٌّ), the longest
+     quiet inside it, leaving out words at an ayah's end or a stop mark or beside one, words read again or before a going
+     back, and a quiet with 0.25 s of the word on both sides (a stop inside the word, doubtsOf). Measured on Al 'Imran: the
+     longest such quiet is 0.35 s for al-Zubaidi, 0.37 for al-Husary's teaching mushaf, 0.23 for Majid al-Zamil and none for
+     Badr al-Turki (hiss over the line). Of al-Zubaidi's sentences that began inside an ayah at no stop mark and no going
+     back, every one 0.35 s or under began after a held plosive (الطَّيْرِ, التَّوْرَاةِ, اتَّبَعُوهُ, طَّائِفَتَانِ, كَسَبَتْ |
+     وَهُمْ) and the shortest of the rest was 0.37 s; al-Husary's two (التَّوْرَاةُ 0.13 s, طَّائِفَةٌ 0.2 s, in gaps of 0.32
+     and 0.40 s) were held plosives too, his stops 2.5 s and longer. */
+  const PLOSIVES = "ءأإؤئبتدطضقكج", WAQF = /[\u06D6-\u06DC]/;
+  /* heldMeeting(p, w): whether, read on without a stop, two consonants meet between the words p and w (a consonant with no
+     vowel at the end of p, or a doubled letter or two consonants at the start of w, its hamzat al-wasl and a lam merged into
+     the letter after it not said) and one of them shuts the voice off: a plosive, or a whispered letter (ف ث ح ه خ ص س ش).
+     Only there can a quiet be a letter's. Where a vowel ends the first and one consonant begins the next, there is none to
+     hold (Ahmad Abd al-Nasir al-Jadouri: «الدُّنْيَا | فَعِندَ», «تَقُولُونَ | وَلَا», «بِهِنَّ | فَإِن» are stops of
+     0.2-0.27 s in his an-Nisa, under his hold of 0.27, and stay stops). */
+  const QUIET_LETTERS = PLOSIVES + "فثحهخصسش", HARAKA = /[\u064B-\u0650]/, MARKS = /[\u064B-\u065F\u0670\u06E1]/;
+  function spelled(text) {   // [letter, its marks] of a word, its stop marks and signs left out
+    const out = [];
+    for (const ch of String(text || "").normalize("NFC")) {
+      if (/[\u0621-\u064A\u0671]/.test(ch)) out.push([ch, ""]);
+      else if (MARKS.test(ch) && out.length) out[out.length - 1][1] += ch;
+    }
+    return out;
+  }
+  function heldMeeting(p, w) {
+    const a = spelled(p.word), b = spelled(w.word), cons = [];
+    const last = a[a.length - 1];
+    if (last && !HARAKA.test(last[1]) && !(/[اىوي]/.test(last[0]) && !/\u0652/.test(last[1]))) cons.push(last[0]);   // ends on a consonant
+    let i = 0;
+    if (b[0] && /[اٱ]/.test(b[0][0]) && !HARAKA.test(b[0][1])) i = 1;   // hamzat al-wasl, not said
+    if (i && b[i] && b[i][0] === "ل" && !HARAKA.test(b[i][1]) && b[i + 1] && /\u0651/.test(b[i + 1][1])) i += 1;   // al- merged into the letter after it
+    if (b[i]) {
+      cons.push(b[i][0]);
+      if (/\u0651/.test(b[i][1])) cons.push(b[i][0]);   // doubled
+      else if (!HARAKA.test(b[i][1]) && b[i + 1]) cons.push(b[i + 1][0]);   // no vowel: the next letter meets it
+    }
+    return cons.length >= 2 && cons.some((c) => QUIET_LETTERS.includes(c));
+  }
+  function heldLetter(text) {
+    const c = [...String(text || "").normalize("NFC")]; let voiced = false;
+    for (let i = 0; i < c.length; i++) {
+      if (i > 0 && /[\u064E-\u0650]/.test(c[i])) voiced = true;   // a fatha, damma or kasra: the voice before it
+      if (voiced && PLOSIVES.includes(c[i])) for (let j = i + 1; j < c.length && /[\u064B-\u065F\u0670]/.test(c[j]); j++) if (c[j] === "\u0651") return true;
+    }
+    return false;
+  }
+  function holdOf(doc, sil) {
+    const ws = [];
+    doc.ayahs.forEach((a) => { const n = Math.max(0, ...(a.words || []).map((w) => w.word_index)); (a.words || []).forEach((w) => { if (w.start != null && w.end != null) ws.push({ w, last: w.word_index === n }); }); });
+    ws.sort((x, y) => x.w.start - y.w.start);
+    const stopAt = (x) => !x || x.last || WAQF.test(x.w.word || "");
+    let held = 0;
+    ws.forEach((x, i) => {
+      const w = x.w, p = ws[i - 1], n = ws[i + 1];
+      if (!heldLetter(w.word) || w.is_repetition || stopAt(x) || (p && stopAt(p)) || (n && n.w.is_repetition)) return;
+      const q = sil.longest(w.start + 0.03, w.end - 0.03); if (!q || q[1] - q[0] < 0.03 - 1e-9) return;
+      if (q[0] - w.start >= 0.25 && w.end - q[1] >= 0.25 && q[1] - q[0] >= 0.3 - 1e-9) return;
+      held = Math.max(held, q[1] - q[0]);
+    });
+    return Math.round(held * 100) / 100;
   }
   /* fitStop(p, w, sil, minPause): at a stop between the words p and w, p ends where its sound ends and w begins where the
      sound comes back (a silence shorter than min_pause under a breath, al-Mulk 2:8: the edges stay, so a second pass finds
@@ -297,11 +376,15 @@
     const ist = out.istiadha && out.istiadha.words ? out.istiadha.words.filter((w) => w.start != null && w.end != null) : [];
     if (ist.length) { const e = Math.max(...ist.map((w) => w.end)); all.forEach((w) => { if (w.start < e && w.end > e) w.start = e; }); ist.forEach((w) => all.push(w)); }
     all.sort((x, y) => x.start - y.start);
+    // inside an ayah, at no stop mark and no going back, where a held letter meets the next (heldMeeting), a quiet must be
+    // longer than this reader's held plosive (holdOf)
+    const held = sil ? holdOf(out, sil) : 0;
+    const inside = (p, w) => p.ayah_number > 0 && p.ayah_number === w.ayah_number && !WAQF.test(p.word || "") && !w.is_repetition && heldMeeting(p, w);
     const findStops = () => {
       const st = new Set();
       for (let i = 1; i < all.length; i++) {
         const p = all[i - 1], w = all[i];
-        if (sil ? w.start >= p.end && sil.pause(p.end, w.start, minPause, p.start, w.end) : w.start - p.end >= minPause - 1e-9) st.add(w);
+        if (sil ? w.start >= p.end && sil.pause(p.end, w.start, minPause, p.start, w.end, inside(p, w) ? held : 0) : w.start - p.end >= minPause - 1e-9) st.add(w);
       }
       return st;
     };
@@ -338,6 +421,7 @@
     out.total_breath_groups = out.breath_groups.length;
     out.total_repetitions = out.breath_groups.filter((x) => x.is_repetition).length;
     out.pause_by = sil ? "sound" : "gap";
+    if (sil) out.held_letter_quiet = held;   // seconds: holdOf
     // places to listen to: a silence of min_pause or more inside one word's time, with its sound on both sides. Fluent
     // recitation has none: the reciter stopped and began again, and the model gave the going back to that word
     // (at-Tawba 4:13 and 37:19, Badr al-Turki). The timings there are not trusted; nothing is moved.
@@ -636,6 +720,6 @@
     });
     return out;
   }
-  const api = { stopPlaces, liveGroups, dropWord, readings, fitStop, ayahStop, noGoingBack, doubtsOf, closeGaps, gapOwner, handSpans, keepHand, replaceStretch, fixedWord, build, toTiers, fromTiers, cuts, cutSeq, silences, levelsOfPeaks, regroup, addRepeat, repeatWords };
+  const api = { heldMeeting, holdOf, stopPlaces, liveGroups, dropWord, readings, fitStop, ayahStop, noGoingBack, doubtsOf, closeGaps, gapOwner, handSpans, keepHand, replaceStretch, fixedWord, build, toTiers, fromTiers, cuts, cutSeq, silences, levelsOfPeaks, regroup, addRepeat, repeatWords };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Munajjam = api;
 })(typeof self !== "undefined" ? self : this);

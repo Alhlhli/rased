@@ -300,6 +300,31 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const r = mj.dropWord(d, { ayah_number: 50, word_index: 9, start: 2.98 }, "model");
   if (!r.doc || r.doc.words_dropped[0].by !== "model" || /manual/.test(r.doc.method || "")) fails.push("munajjam dropWord by the model: marked as by hand");
 }
+// A quiet between two words inside an ayah, as long as the reader's own hold of a doubled plosive, is that letter's, not a
+// stop (Muhammad al-Zubaidi's Al 'Imran 72, «وَقَالَت | طَّائِفَةٌ», 0.33 s; Ahmad, 21 Dec); where a vowel ends one word and
+// one consonant begins the next there is no letter to hold, and the same quiet stays a stop (al-Jadouri: «الدُّنْيَا | فَعِندَ»).
+{
+  const mj = require("../munajjam.js");
+  const held = [["وَقَالَت", "طَّائِفَةٌ"], ["كَسَبَتْ", "وَهُمْ"], ["وَلَوِ", "افْتَدَىٰ"], ["فِي", "الدُّنْيَا"], ["وَابْعَثْ", "فِيهِمْ"], ["قَد", "تَّبَيَّنَ"]];
+  const open = [["الدُّنْيَا", "فَعِندَ"], ["بِهِنَّ", "فَإِن"], ["سَبِيلٌ", "وَيَقُولُونَ"], ["جُنُوبِهِمْ", "وَيَتَفَكَّرُونَ"]];
+  held.concat(open).forEach(([a, b], i) => { if (mj.heldMeeting({ word: a }, { word: b }) !== i < held.length) fails.push("munajjam heldMeeting: " + a + " | " + b); });
+  // 10 ms levels: voice, then 0.33 s of silence, then voice; and a word holding a doubled ت with 0.35 s of silence inside it
+  const L = new Float32Array(1200).fill(-15), q = (a, b) => { for (let i = a; i < b; i++) L[i] = -70; };
+  q(0, 20); q(1180, 1200); q(320, 353); q(620, 655); q(900, 960);
+  const W = (a, i, w, s, e) => ({ word: w, start: s, end: e, ayah_number: a, word_index: i, is_repetition: false, confidence: null });
+  const ws = [W(1, 1, "فَاتَّقُوا", 6.1, 7.2), W(1, 2, "وَقَالَت", 2.2, 3.2), W(1, 3, "طَّائِفَةٌ", 3.53, 5.5), W(1, 4, "يَعْلَمُونَ", 7.6, 9.0), W(2, 1, "قُلْ", 9.6, 11.5)];
+  ws.sort((x, y) => x.start - y.start);
+  const doc = { surah_number: 3, min_pause: 0.3, audio_duration: 12, recording: "dry", ayahs: [{ ayah_number: 1, words: ws.slice(0, 4) }, { ayah_number: 2, words: ws.slice(4) }], breath_groups: [] };
+  const sil = mj.silences(L), hold = mj.holdOf(doc, sil), out = mj.regroup(doc, sil);
+  const starts = out.breath_groups.map((g) => g.words[0].word);
+  if (hold !== 0.35 || out.held_letter_quiet !== 0.35 || starts.includes("طَّائِفَةٌ") || !starts.includes("قُلْ")) fails.push("munajjam holdOf: " + hold + " " + starts.join(" / "));
+  // a cut moved by hand stays where it was put, in its gap only; one whose gap is gone goes
+  const items = [{ start: 1, end: 2 }, { start: 3, end: 4 }, { start: 5, end: 6 }];
+  mj.cutSeq(items, 7, "dry", 0.2, null, [2.2, 4.5]);
+  if (items[0].cut_end !== 2.2 || items[1].cut_start !== 2.2 || items[2].cut_start !== 4.5) fails.push("munajjam cutSeq hand: " + JSON.stringify(items));
+  const cd = mj.cuts({ ayahs: [{ start: 1, end: 2 }, { start: 3, end: 4 }], breath_groups: [], audio_duration: 5, hand_cuts: [2.7, 3.5] }, null);
+  if (cd.ayahs[0].cut_end !== 2.7 || JSON.stringify(cd.hand_cuts) !== "[2.7]") fails.push("munajjam cuts hand: " + JSON.stringify(cd));
+}
 // A WAV written as RF64 (al-Baqara at 48 kHz from a recorder, 2.5 GB: Zafar al-Qulaib, Hasan al-Daghriri, Majid al-Zamil;
 // Ahmad) is read piece by piece as a RIFF one is: its data size from the ds64 chunk, not the 0xFFFFFFFF of its data chunk, so
 // a chunk after the samples is not taken for sound. The same samples as a RIFF of them, and its length from its header.

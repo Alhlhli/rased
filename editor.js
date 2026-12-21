@@ -53,7 +53,7 @@
     const paintApart = () => { apartBtn.setAttribute("aria-pressed", String(!!S.apart)); apartBtn.textContent = S.apart ? "✂ الفصل مفعّل: طرف واحد يتحرك" : "⛓ الحدود مربوطة (اضغط للفصل)"; apartBtn.classList.toggle("on", !!S.apart); };
     apartBtn.onclick = () => { S.apart = !S.apart; paintApart(); }; paintApart();
     const tools = el("div", { class: "ed-tools" },
-      btn("M  انقل أقرب علامة إلى المؤشر", "أقرب حدّ إلى المؤشر في الصف الذي تعدّله ينتقل إلى موضع المؤشر، بداية كان أو نهاية (المفتاح M)", () => moveNearest()),
+      btn("M  انقل أقرب حدّ إلى المؤشر", "أقرب بداية أو نهاية إلى المؤشر في الصف الذي تعدّله (آية أو جملة أو كلمة) تنتقل إلى موضع المؤشر (المفتاح M). لا يحرّك علامة القص ▽: تلك تُسحب بالماوس", () => moveNearest()),
       btn("[  البداية عند المؤشر", "بداية المختار (آية أو جملة أو كلمة) تصير عند المؤشر (المفتاح [)", () => setEdge("start")), btn("]  النهاية عند المؤشر", "نهاية المختار تصير عند المؤشر (المفتاح ])", () => setEdge("end")),
       apartBtn, btn("قسّم الجملة عند المؤشر", "الجملة التي فيها المؤشر تصير جملتين عنده: لسكتة لم تُرصد", () => splitGroup()), btn("ادمج الجملة مع التالية", "الجملة المختارة والتي بعدها تصيران جملة واحدة: لجملتين لا سكتة بينهما", () => mergeGroup()),
       btn("↶ تراجع", "يلغي آخر تعديل، واحدًا بعد واحد (Ctrl+Z)", () => undo()), btn("استرجع التزمين الأصلي", "يلغي كل تعديلاتك منذ فتحت السورة، فتعود الأزمنة كما فُتحت", () => { if (confirm("تُلغى كل تعديلاتك منذ فتح الملف. أتابع؟")) { push(true); S.T = JSON.parse(S.orig); S.doc = S.origDoc; S.sel = null; mark(); } }),
@@ -66,8 +66,8 @@
     const HELP = [
       ["السماع والتنقل", [["▶ تشغيل", "يشغّل الصوت من المؤشر أو يوقفه (المسافة)."], ["⏮ الآية السابقة · الآية التالية ⏭", "إلى أول الآية قبلها أو بعدها (↑ ↓)."], ["−٢ ث · +٢ ث", "رجوع ثانيتين أو تقدّمهما."], ["×١", "سرعة التشغيل."], ["كرّر المقطع", "يعيد سماع المختار من أوله كلما انتهى."], ["تتبّع المؤشر", "تتحرك الموجة مع الصوت."], ["＋ － ⤢ ↕ على الموجة", "تكبير وتصغير (أو عجلة الماوس حيث تشير)، والسورة كلها (0)، وارتفاع الموجة لتظهر التلاوة الهادئة."]]],
       ["الصفوف", [["الآيات · الجمل · الكلمات", "الصف الذي تعدّله (1 2 3). كل صف يتحرك وحده، فتحريك كلمة لا يحرك آيتها ولا جملتها. اضغط شيئًا في الصف يُختر ويُسمع، و→ إلى ما بعده و← إلى ما قبله."]]],
-      ["تعديل الحدود", [["السحب بالماوس", "اسحب حدّ أي شيء في الصف إلى حيث يبدأ الصوت أو ينتهي."], ["M انقل أقرب علامة إلى المؤشر", "أقرب حد إلى المؤشر في الصف ينتقل إليه."], ["[ البداية · ] النهاية عند المؤشر", "بداية المختار أو نهايته تصير عند المؤشر."], ["⛓ الحدود مربوطة · ✂ الفصل", "الشيئان المتلاصقان يتحرك حدّهما معًا. في «الفصل» يتحرك طرف واحد فتنفتح بينهما سكتة (أو اسحب مع Alt)."]]],
-      ["الجمل والإعادات", [["قسّم الجملة عند المؤشر · ادمج الجملة مع التالية", "البرنامج يقسم الجمل عند السكتات وحده؛ هذان لما أخطأ فيه."], ["↺ أضف إعادة", "رجع القارئ فأعاد كلمات ولم يرصدها البرنامج: ضع المؤشر حيث بدأ يعيد، واختر الكلمة التي رجع إليها أو «✦ اختر آليًا»."], ["🗑 احذف", "يحذف المختار (Delete): كلمة لم يقلها القارئ هنا، أو إعادة ↺ لا داعي لها، أو جملة فتُضم إلى التي قبلها، أو موضع «⏸ للسماع» ليس فيه شيء."], ["⚑ المراجعة · ⏸ للسماع · ↺ آليًا", "ما وجده البرنامج: مواضع المراجعة، ومواضع لتسمعها بأذنك، والإعادات التي أضافها وحده. اضغط الموضع يُسمعك إياه."]]],
+      ["تعديل الحدود", [["السحب بالماوس", "اسحب حدّ أي شيء في الصف إلى حيث يبدأ الصوت أو ينتهي."], ["M انقل أقرب حدّ إلى المؤشر", "أقرب بداية أو نهاية في الصف الذي تعدّله (آية أو جملة أو كلمة) تنتقل إلى المؤشر. لا يحرّك علامة القص."], ["▽ علامة القص", "أعلى صفّي الآيات والجمل: حيث يُقصّ الصوت، يحسبها البرنامج في منتصف السكتة. اسحبها داخل السكتة فتصير ▼ (نقلتها بيدك). اضغطها لتختارها، ثم Delete: في الجمل تُضم الجملتان فلا قصّ بينهما، وفي الآيات تعود إلى موضعها المحسوب."], ["[ البداية · ] النهاية عند المؤشر", "بداية المختار أو نهايته تصير عند المؤشر."], ["⛓ الحدود مربوطة · ✂ الفصل", "الشيئان المتلاصقان يتحرك حدّهما معًا. في «الفصل» يتحرك طرف واحد فتنفتح بينهما سكتة (أو اسحب مع Alt)."]]],
+      ["الجمل والإعادات", [["قسّم الجملة عند المؤشر · ادمج الجملة مع التالية", "البرنامج يقسم الجمل عند السكتات وحده؛ هذان لما أخطأ فيه."], ["↺ أضف إعادة", "رجع القارئ فأعاد كلمات ولم يرصدها البرنامج: ضع المؤشر حيث بدأ يعيد، واختر الكلمة التي رجع إليها أو «✦ اختر آليًا»."], ["🗑 احذف", "يحذف المختار (Delete): كلمة لم يقلها القارئ هنا، أو إعادة ↺ لا داعي لها، أو جملة فتُضم إلى التي قبلها، أو علامة قص ▽ بين جملتين فتُضمّان، أو موضع «⏸ للسماع» ليس فيه شيء."], ["⚑ المراجعة · ⏸ للسماع · ↺ آليًا", "ما وجده البرنامج: مواضع المراجعة، ومواضع لتسمعها بأذنك، والإعادات التي أضافها وحده. اضغط الموضع يُسمعك إياه."]]],
       ["الحفظ", [["↶ تراجع", "يلغي آخر تعديل (Ctrl+Z)."], ["استرجع التزمين الأصلي", "يلغي كل تعديلاتك منذ فتحت السورة."], ["💾 احفظ", "يكتب في ملف التزمين نفسه (Ctrl+S). ما عدّلته بيدك يبقى كما هو إذا أكمل البرنامج مراحل جديدة بعد ذلك."]]],
     ];
     const help = el("details", { class: "ed-help" }, el("summary", {}, "؟ دليل الأزرار"),
@@ -271,9 +271,15 @@
         });
         // where the audio is cut (ayat and sentences): a small hollow triangle at the top of the row, from the sound times now
         if (k !== "words") {
-          const cs = cutsFor(k);
-          ctx.strokeStyle = gold; ctx.lineWidth = 1.5;
-          cs.forEach((c) => [c.cut_start, c.cut_end].forEach((t) => { const x = t2x(t); if (x < 0 || x > w) return; ctx.beginPath(); ctx.moveTo(x - 5, y + 1); ctx.lineTo(x + 5, y + 1); ctx.lineTo(x, y + 9); ctx.closePath(); ctx.stroke(); }));
+          // moved by hand: filled ▼; chosen: larger, with a line down the row
+          ctx.strokeStyle = gold; ctx.fillStyle = gold; ctx.lineWidth = 1.5;
+          cutMarks(k).forEach((c) => {
+            const x = t2x(c.t); if (x < -8 || x > w + 8) return;
+            const on = !S.sel && S.csel && S.csel.k === k && S.csel.j === c.j, a = on ? 8 : 5;
+            ctx.beginPath(); ctx.moveTo(x - a, y + 1); ctx.lineTo(x + a, y + 1); ctx.lineTo(x, y + 1 + a * 1.7); ctx.closePath();
+            if (c.hand) ctx.fill(); else ctx.stroke();
+            if (on) { ctx.fillRect(x - 1, y + 1, 2, ROW - 2); ctx.lineWidth = 3; ctx.stroke(); ctx.lineWidth = 1.5; }
+          });
         }
         // the row's name, at the right
         ctx.font = "bold 12px Segoe UI, Tahoma, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.direction = "rtl";
@@ -294,6 +300,7 @@
         return { zone: "wave" };
       }
       const k = ROWS[r][0], list = items(k); let best = null;
+      if (k !== "words" && y - rowY(r) <= 16) { let c = null; cutMarks(k).forEach((m) => { const d = Math.abs(t2x(m.t) - x); if (d <= 8 && (!c || d < c.d)) c = Object.assign({ d }, m); }); if (c) return { zone: "cut", k, cut: c }; }
       list.forEach((it, i) => ["start", "end"].forEach((e) => { const d = Math.abs(t2x(it[e]) - x); if (d <= HIT && (!best || d < best.d)) best = { d, i, e }; }));
       const t = x2t(x), inside = list.findIndex((it) => t >= it.start && t < it.end);
       return { zone: "row", k, edge: best, inside };
@@ -345,6 +352,11 @@
       if (S.drag) {
         if (S.drag.zone === "over") { S.t0 = (x / W()) * S.dur - W() / S.pps / 2; draw(); return; }
         if (S.drag.zone === "rep") { if (Math.abs(x - S.drag.x) > 2) S.drag.moved = true; S.drag.repT = x2t(x); draw(); return; }
+        if (S.drag.zone === "cut") {
+          if (!S.drag.moved && Math.abs(x - S.drag.x) < 3) return;
+          const c = S.drag.cut; if (c.hi - c.lo < 0.01) { status.textContent = "✗ لا سكتة هنا تتحرك فيها علامة القص: الحدّان متلاصقان. افصلهما أولًا (✂ الفصل)"; return; }
+          if (!S.drag.moved) push(); S.drag.moved = true; setCut(c, x2t(x)); S.sel = null; S.csel = { k: S.drag.k, j: c.j }; mark(false); draw(); return;
+        }
         if (S.drag.edge) {
           if (S.drag.apart && !S.drag.sided) { if (Math.abs(x - S.drag.x) < 2) return; S.drag.edge = Object.assign({}, S.drag.edge, side(S.drag.k, S.drag.edge.i, S.drag.edge.e, x2t(x))); S.drag.sided = true; }
           if (!S.drag.moved) push(); S.drag.moved = true; edgeMove(S.drag.k, S.drag.edge.i, S.drag.edge.e, x2t(x), S.drag.apart); mark(false); draw();
@@ -353,7 +365,7 @@
         return;
       }
       if (y >= OVER) S.point = { t: x2t(x), when: performance.now() };
-      const h = hit(x, y); canvas.style.cursor = h.zone === "rep" ? "ew-resize" : h.zone === "row" && h.edge ? "col-resize" : h.zone === "row" ? "pointer" : h.zone === "over" ? "pointer" : "text";
+      const h = hit(x, y); canvas.style.cursor = h.zone === "rep" || h.zone === "cut" ? "ew-resize" : h.zone === "row" && h.edge ? "col-resize" : h.zone === "row" ? "pointer" : h.zone === "over" ? "pointer" : "text";
     });
     canvas.addEventListener("mousedown", (ev) => {
       const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, h = hit(x, y);
@@ -365,9 +377,10 @@
       const d = S.drag; S.drag = null; if (!d) return;
       const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left;
       if (d.zone === "rep") { if (d.moved) repeatMove(d.gi, d.repT); else { S.sel = { k: "groups", i: d.gi }; setActive("groups"); paintDetail(); seek(Math.max(0, items("groups")[d.gi].start - 1)); } return; }
+      if (d.zone === "cut") { S.sel = null; S.dsel = null; S.csel = { k: d.k, j: d.cut.j }; setActive(d.k); paintDetail(); if (!d.moved) seek(d.cut.t); else status.textContent = "● نُقلت علامة القص إلى " + cutsNow(d.k, d.cut.j).toFixed(2) + " ث، لم تُحفظ بعد"; return; }
       if (d.moved) { if (d.edge) { S.sel = { k: d.k, i: d.edge.i }; setActive(d.k); paintDetail(); } return; }
       if (d.zone === "wave") { const t = x2t(x), di = (S.doc.doubts || []).findIndex((q) => t >= q.quiet[0] - 0.05 && t <= q.quiet[1] + 0.05); S.dsel = di >= 0 ? di : null; if (di >= 0) S.sel = null; seek(t); paintDetail(); }
-      else if (d.zone === "row") { S.dsel = null; setActive(d.k); if (d.inside >= 0) { S.sel = { k: d.k, i: d.inside }; paintDetail(); playItem(); } else seek(x2t(x)); }
+      else if (d.zone === "row") { S.dsel = null; S.csel = null; setActive(d.k); if (d.inside >= 0) { S.sel = { k: d.k, i: d.inside }; paintDetail(); playItem(); } else seek(x2t(x)); }
     };
     window.addEventListener("mouseup", onUp);
     canvas.addEventListener("wheel", (ev) => {
@@ -516,6 +529,7 @@
        is selected goes: a word (dropSel), a sentence (dropGroup), or a place to listen to chosen on the wave (no going back
        there: Munajjam.noGoingBack, as the tool records it). The ayat are not taken away. Undo brings any of them back. */
     function remove() {
+      if (!S.sel && S.csel) return dropCut();
       if (!S.sel && S.dsel != null) {
         const d = (S.doc.doubts || [])[S.dsel]; if (!d) return;
         push(true); S.doc = Munajjam.noGoingBack(S.doc, d); S.dsel = null; mark(); paintDetail(); dlgCount();
@@ -525,6 +539,19 @@
       if (S.sel.k === "words") return dropSel();
       if (S.sel.k === "groups") return dropGroup();
       status.textContent = "الآيات لا تُحذف: اسحب حدودها";
+    }
+    /* A cut chosen (Ahmad, 21 Dec: «أريد أن تكون علامة القص يمكن الإمساك بها وتحريكها أو حتى حذفها بمجرد اختيارها بالماوس»):
+       between two sentences, taken away the two are one (no cut there); between two ayat there is always a cut, and one
+       moved by hand goes back to where the tool puts it. */
+    function dropCut() {
+      const { k, j } = S.csel, c = cutMarks(k).find((m) => m.j === j); if (!c) { S.csel = null; return; }
+      const G = items("groups");
+      if (k === "groups" && c.e === "start" && c.i > 0) {
+        push(); G[c.i - 1].end = G[c.i].end; G.splice(c.i, 1); relabel(); S.csel = null; S.sel = { k: "groups", i: c.i - 1 }; mark(); paintDetail();
+        status.textContent = "● حُذفت علامة القص فضُمّت الجملتان، لم تُحفظ بعد"; return;
+      }
+      if (c.hand) { push(); setCut(c, null); mark(); paintDetail(); status.textContent = "● عادت علامة القص إلى منتصف السكتة كما يحسبها البرنامج، لم تُحفظ بعد"; return; }
+      status.textContent = k === "ayahs" ? "✗ بين آيتين لا بد من قصّ: اسحب العلامة إلى حيث تريده" : "✗ هذه أول علامة أو آخرها: اسحبها إلى حيث تريده";
     }
     function dropGroup() {
       const G = items("groups"), i = S.sel.i, g = G[i]; if (!g) return;
@@ -572,7 +599,9 @@
       detail.innerHTML = "";
       const dq = !S.sel && S.dsel != null && (S.doc.doubts || [])[S.dsel];
       if (dq) { detail.append(el("strong", {}, "⏸ موضع للسماع: سكتة داخل «" + dq.word + "» (آية " + AR(dq.ayah_number) + ")"), el("span", { class: "hint" }, " إن لم يكن فيه رجوع فاضغط «🗑 احذف»، وإن كان فيه رجوع فاضغط «↺ أضف إعادة».")); return; }
-      if (!S.sel) { detail.append(el("span", { class: "hint" }, "اضغط على آية أو جملة أو كلمة لتسمعها وتعدّل حدودها. اسحب العلامة في صفها، أو اضبطها بالأرقام هنا. المثلث المفرّغ ▽ أعلى صفّي الآيات والجمل موضع القص، يُحسب من الأزمنة الحقيقية ونوع التلاوة (" + (S.doc.recording === "reverb" ? "فيها صدى: قبل بدء الصوت" : "خام: منتصف السكتة") + ").")); return; }
+      const cm = !S.sel && S.csel && cutMarks(S.csel.k).find((m) => m.j === S.csel.j);
+      if (cm) { detail.append(el("strong", {}, (cm.hand ? "▼" : "▽") + " علامة القص في صف " + (S.csel.k === "ayahs" ? "الآيات" : "الجمل") + " عند " + cm.t.toFixed(2) + " ث" + (cm.hand ? " (نقلتها بيدك)" : "")), el("span", { class: "hint" }, " اسحبها بين " + cm.lo.toFixed(2) + " و" + cm.hi.toFixed(2) + " ث (السكتة بين الصوتين). " + (S.csel.k === "groups" && cm.e === "start" && cm.i > 0 ? "«🗑 احذف» أو Delete يضمّ الجملتين فلا قصّ بينهما." : cm.hand ? "«🗑 احذف» أو Delete يعيدها إلى منتصف السكتة." : ""))); return; }
+      if (!S.sel) { detail.append(el("span", { class: "hint" }, "اضغط على آية أو جملة أو كلمة لتسمعها وتعدّل حدودها. اسحب العلامة في صفها، أو اضبطها بالأرقام هنا. المثلث المفرّغ ▽ أعلى صفّي الآيات والجمل موضع القص، يُحسب من الأزمنة الحقيقية ونوع التلاوة (" + (S.doc.recording === "reverb" ? "فيها صدى: قبل بدء الصوت" : "خام: منتصف السكتة") + ")، وتسحبه بالماوس داخل السكتة فيصير ▼.")); return; }
       const it = items(S.sel.k)[S.sel.i]; if (!it) return;
       const name = ROWS.find((r) => r[0] === S.sel.k)[1], lab = S.sel.k === "ayahs" ? (it.ayah === 0 ? "البسملة" : it.ayah < 0 ? "الاستعاذة" : "آية " + AR(it.ayah)) : (it.rep ? "↺ إعادة: " : "") + it.label + (it.at && it.rep ? " (رجع إلى آية " + AR(it.at.ayah_number) + "، الكلمة " + AR(it.at.word_index) + ")" : "");
       const num = (e) => { const inp = el("input", { type: "number", step: "0.01", value: it[e].toFixed(3), "aria-label": e === "start" ? "البداية بالثواني" : "النهاية بالثواني" }); inp.onchange = () => { push(); edgeMove(S.sel.k, S.sel.i, e, +inp.value); mark(); paintDetail(); }; return inp; };
@@ -583,8 +612,28 @@
     }
     function cutsFor(k) {   // as the saved file will have them: the sentences after the basmala, as its cuts are made
       const bas = k === "groups" ? items("ayahs").filter((a) => a.ayah <= 0).map((a) => ({ start: a.start, end: a.end })) : [];
-      const cs = Munajjam.cutSeq(bas.concat(items(k).map((it) => ({ start: it.start, end: it.end }))), S.dur, S.doc.recording === "reverb" ? "reverb" : "dry", S.doc.cut_lead == null ? 0.2 : S.doc.cut_lead, S.sil);
+      const cs = Munajjam.cutSeq(bas.concat(items(k).map((it) => ({ start: it.start, end: it.end }))), S.dur, S.doc.recording === "reverb" ? "reverb" : "dry", S.doc.cut_lead == null ? 0.2 : S.doc.cut_lead, S.sil, S.T.cuts);
       return cs.slice(bas.length);
+    }
+    /* the cut marks of a row: j (the mark's place: the start of item i, or the end of the last), t, the gap lo-hi it may move
+       in (from the end of the sound before it to the start of the sound after), and whether the reviewer moved it */
+    function cutMarks(k) {
+      const L = items(k), cs = cutsFor(k), bas = k === "groups" ? items("ayahs").filter((a) => a.ayah <= 0) : [], out = [];
+      L.forEach((it, i) => {
+        const p = i ? L[i - 1] : bas[bas.length - 1], lo = p ? p.end : 0, t = cs[i].cut_start;
+        out.push({ j: i, i, e: "start", t, lo, hi: it.start });
+      });
+      const l = L[L.length - 1]; if (l) out.push({ j: L.length, i: L.length - 1, e: "end", t: cs[L.length - 1].cut_end, lo: l.end, hi: S.dur });
+      const C = S.T.cuts || []; out.forEach((m) => { m.hand = C.some((x) => Math.abs(x - m.t) < 1e-3 && x >= m.lo - 1e-3 && x <= m.hi + 1e-3); });
+      return out;
+    }
+    function cutsNow(k, j) { const m = cutMarks(k).find((x) => x.j === j); return m ? m.t : 0; }
+    // the cut in the gap of mark c at t (null: where the tool puts it); a cut is the same moment in both rows, so a gap that is
+    // an ayah's and a sentence's has one cut
+    function setCut(c, t) {
+      const C = (S.T.cuts || []).filter((x) => !(x >= c.lo - 1e-3 && x <= c.hi + 1e-3));
+      if (t != null) C.push(Math.round(Math.max(c.lo, Math.min(c.hi, t)) * 1000) / 1000);
+      S.T.cuts = C.sort((a, b) => a - b);
     }
     function cutText() {   // the selected ayah's or sentence's cut times, from the sound times as they are now
       if (!S.sel || S.sel.k === "words") return "";
