@@ -17,7 +17,12 @@ async function listen(b){
  const start=+b.dataset.a/1000,end=+b.dataset.b/1000;
  state.textContent=b.title||b.textContent;
  try{
- ctx??=new AudioContext();await ctx.resume();
+ ctx??=window.frameElement?.reportAudio || new AudioContext();
+ const resume=ctx.resume();
+ if(ctx.state==='suspended' && !navigator.userActivation.isActive){
+   stop();state.textContent='اضغط على التوقيت المحدّد لتشغيل المقطع.';return;
+ }
+ await resume;if(id!==serial)return;
  decoded??=ctx.decodeAudioData(Uint8Array.from(atob(audio.getAttribute('src').split(',')[1]),c=>c.charCodeAt(0)).buffer);
  const buf=await decoded;if(id!==serial)return;
  node=ctx.createBufferSource();node.buffer=buf;node.connect(ctx.destination);
@@ -47,12 +52,21 @@ function show(k){
 }
 pick.onchange=()=>{stop();show(pick.selectedIndex)};
 function linkedWord(){
- const idx=Number(location.hash.slice(2));
- if(location.hash.startsWith('#w') && Number.isInteger(idx) && lines[idx]){
-   show(idx);document.querySelector('#detail').scrollIntoView();
+ const url=new URL(window.frameElement?.dataset.target || location.href,document.baseURI);
+ const idx=Number(url.hash.slice(2));
+ if(/^#w[0-9]+$/.test(url.hash) && Number.isInteger(idx) && lines[idx]){
+   stop();show(idx);
+   const model=url.searchParams.get('play');
+   const button=/^[0-4]$/.test(model)?timeline.querySelectorAll('button')[model]:null;
+   if(button instanceof HTMLButtonElement){
+     button.style.outline='3px solid #ae591d';
+     button.focus({preventScroll:true});
+     listen(button);
+   }
+   requestAnimationFrame(()=>document.querySelector('#detail').scrollIntoView({block:'center'}));
  }else if(!timeline.children.length)show(0);
 }
-window.addEventListener('hashchange',linkedWord);
+if(!window.frameElement?.dataset.target)window.addEventListener('hashchange',linkedWord);
 linkedWord();
 document.onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
