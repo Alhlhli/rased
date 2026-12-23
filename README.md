@@ -24,10 +24,14 @@
 - **الرواية**: نموذج Quran Lab ومرجع وحداته الصوتية على رواية حفص عن عاصم، وعدّ الآي الكوفي. فالحقل `riwayah` يقول الرواية التي طوبقت عليها الكلمات، ولا يكتشف رواية التلاوة من الصوت. وتلاوة برواية أخرى، كورش، تُطابَق على وحدات حفص فلا تُوثق أزمنتها. تزمين رواية أخرى يحتاج من Quran Lab نموذجًا يسمعها ومرجع وحداتها، ونصّها وعدّ آيها.
 
 ## التشغيل
-1. ثبّت [Python 3](https://www.python.org/)، واستعمل Chrome أو Edge على الحاسب.
-2. انسخ `quranlab-key.example.js` إلى `quranlab-key.js`، وضع فيه مفتاح Quran Lab للويب. هذا الملف لا يُرفع إلى المستودع.
-3. انقر `شغّل راصد.bat`، أو شغّل `python serve.py 8771` ثم افتح http://localhost:8771/.
+**على ويندوز 10 أو 11، لا يُثبَّت شيء.** تحتاج متصفح Chrome أو Edge، واتصالًا بالإنترنت في أول مرة.
+
+1. نزّل [آخر نسخة (ZIP)](https://github.com/ashamsITQAN/rased/archive/refs/heads/main.zip)، ثم انقرها بالزر الأيمن واختر «استخراج الكل».
+2. انقر `شغّل راصد.bat` مرتين. إن ظهر تحذير أزرق من ويندوز فاضغط «مزيد من المعلومات» ثم «تشغيل على أي حال».
+3. في أول مرة يسألك عن مفتاح Quran Lab: الصقه (مفتاح تطوير للويب من https://sdk.quranlab.ai/). يُحفظ في `quranlab-key.js` على حاسبك، ولا يُرفع إلى المستودع.
 4. اضغط «📁 اختر مجلد المصحف» فتظهر السور. ثم اضغط «▶ ابدأ تزمين المجلد».
+
+إن لم يعمل فانظر `اقرأني أولًا.txt`. وعلى ماك أو لينكس: ضع المفتاح في `quranlab-key.js` (مثاله `quranlab-key.example.js`)، وشغّل `python3 serve.py 8771`، ثم افتح http://localhost:8771/.
 
 يُقرأ نص القرآن وأسماء السور من https://mobin.app/data/، كما يبنيها مبين من بيانات [فنار](https://itqan.dev/)، وتُحفظ آخر نسخة منها على الحاسب.
 
@@ -45,4 +49,4 @@ node tests/tazmin.test.js
 
 ---
 
-**Rased** times Quran recitations locally (ayah, breath group and word), with Quran Lab TajweedFormer's timing head and its documented engine. It records the reciter's goings back and stops, fills the gaps inside a breath group, reviews the recitation with the documented engine, and gives a waveform editor with three separate rows. A detailed article (Arabic): https://claude.ai/artifact/DNxMkzaVAoroLEdzPqXTny. Run `python serve.py 8771` and open http://localhost:8771/ in Chrome or Edge, with your Quran Lab web key in `quranlab-key.js` (git-ignored). Each word read again has its own entry with `is_repetition`, `reading` (1 the first) and, on the first word of a going back, `back_from`. Hafs an Asim only: the model and its reference are Hafs, and `riwayah` says the reading the words were aligned as, not one detected in the audio. Licensed under the PolyForm Noncommercial License 1.0.0 (see `LICENSE`): noncommercial use only, as the Quran Lab model it times with requires; not covered: the Quran text (Fanar's terms), the Quran Lab model and SDK (loaded from Quran Lab under its terms) and the recitations and their timings (published on Fanar with their audio, under Fanar's terms).
+**Rased** times Quran recitations locally (ayah, breath group and word), with Quran Lab TajweedFormer's timing head and its documented engine. It records the reciter's goings back and stops, fills the gaps inside a breath group, reviews the recitation with the documented engine, and gives a waveform editor with three separate rows. A detailed article (Arabic): https://claude.ai/artifact/DNxMkzaVAoroLEdzPqXTny. On Windows 10 or 11 run `شغّل راصد.bat`: nothing to install, it asks for your Quran Lab web key once. Elsewhere run `python3 serve.py 8771` and open http://localhost:8771/ in Chrome or Edge, with the key in `quranlab-key.js` (git-ignored). Each word read again has its own entry with `is_repetition`, `reading` (1 the first) and, on the first word of a going back, `back_from`. Hafs an Asim only: the model and its reference are Hafs, and `riwayah` says the reading the words were aligned as, not one detected in the audio. Licensed under the PolyForm Noncommercial License 1.0.0 (see `LICENSE`): noncommercial use only, as the Quran Lab model it times with requires; not covered: the Quran text (Fanar's terms), the Quran Lab model and SDK (loaded from Quran Lab under its terms) and the recitations and their timings (published on Fanar with their audio, under Fanar's terms).

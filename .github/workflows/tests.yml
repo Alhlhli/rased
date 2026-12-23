@@ -11,3 +11,5 @@ jobs:
         run: node tests/engine.test.js
       - name: The timing on the engine vectors, and the timing file's rules
         run: node tests/tazmin.test.js
+      - name: The Windows launcher
+        run: node tests/launcher.test.js

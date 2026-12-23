@@ -1,0 +1,3 @@
+# the launcher byte for byte, CRLF as it is: the repository kept it with LF, so the copy in GitHub's ZIP was one cmd misreads
+*.bat -text
+*.ps1 -text

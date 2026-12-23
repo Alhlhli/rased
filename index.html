@@ -218,7 +218,7 @@ function paintEta(run) {
   $("#eta").textContent = t + ".";
 }
 const prog = (el, v) => { const p = $(el); if (v == null) p.hidden = true; else { p.hidden = false; p.value = v; } };
-const qlWords = { needs_connection: "اتصل بالإنترنت ثم حاول مرة أخرى.", invalid_key: "مفتاح Quran Lab غير موجود في quranlab-key.js.", download_failed: "تعذّر تنزيل النموذج الآن؛ حاول لاحقًا." };
+const qlWords = { needs_connection: "اتصل بالإنترنت ثم حاول مرة أخرى.", invalid_key: "مفتاح Quran Lab غير موجود أو غير صحيح. أغلق نافذة راصد، واحذف ملف quranlab-key.js من مجلده إن وُجد، ثم شغّل راصد من جديد فيسألك عن المفتاح.", download_failed: "تعذّر تنزيل النموذج الآن؛ حاول لاحقًا." };
 const qlSay = (e) => (e && e.name === "NotReadableError" ? "تعذّرت قراءة الملف بعد عدة محاولات: قد يكون برنامج آخر يغيّره (مثل Dropbox أو OneDrive) أو انفصل القرص. اضغط «ابدأ» مرة أخرى لتُعاد هذه السورة وحدها." : e && e.code === "file_changed" ? e.message + " اضغط «ابدأ» مرة أخرى لتُعاد." : null) || (e && qlWords[e.code]) || "تعذّر" + (e && e.code ? " (" + e.code + ")" : "") + (e && e.message ? ": " + e.message : ".");
 const sss = (n) => String(n).padStart(3, "0");
 const outFile = (n) => sss(n) + "_" + META.surahs[n].name.replace(/\s+/g, "_") + ".json";
@@ -1126,7 +1126,7 @@ $("#onepick").onclick = onePick; $("#openrev").onclick = openForReview;
 $("#pausebtn").onclick = () => { paused = !paused; $("#pausebtn").textContent = paused ? "▶ استأنف" : "⏸ إيقاف مؤقت"; say(paused ? "متوقف مؤقتًا…" : "استؤنف."); };
 $("#rv").onchange = $("#skip").onchange = () => paintEta();
 $("#cancel").onclick = () => { if (confirm("يُلغى الطابور بعد المقطع الحالي. أتابع؟")) { cancelled = true; paused = false; } };
-boot().catch((e) => say("تعذّر تحميل بيانات المصحف من public/data: " + e.message));
+boot().catch((e) => say("لم يبدأ راصد: " + e.message));
 </script>
 </body>
 </html>
